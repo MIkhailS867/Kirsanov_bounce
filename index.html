@@ -20,14 +20,14 @@
   #hud {
     position:absolute; top:12px; left:12px; right:12px;
     display:flex; justify-content:space-between; align-items:center;
-    color:#fff; font-weight:700; font-size:16px; text-shadow:0 2px 6px #000;
-    pointer-events:none; z-index:5; gap:8px;
+    color:#fff; font-weight:700; font-size:15px; text-shadow:0 2px 6px #000;
+    pointer-events:none; z-index:5; gap:6px;
   }
-  #hud .mid { font-size:15px; opacity:.9; }
+  #hud > div { background:rgba(0,0,0,0.35); padding:6px 10px; border-radius:10px; }
   #overlay {
     position:absolute; inset:0; display:flex; flex-direction:column;
     align-items:center; justify-content:center; gap:16px;
-    background:rgba(5,15,30,.9); color:#fff; text-align:center; padding:20px; z-index:10;
+    background:rgba(5,15,30,.92); color:#fff; text-align:center; padding:20px; z-index:10;
   }
   #overlay h1 { font-size:26px; line-height:1.2; }
   #overlay p { font-size:15px; opacity:.85; max-width:360px; line-height:1.45; }
@@ -50,18 +50,19 @@
   <canvas id="cv"></canvas>
   <img id="heroHidden" src="hero1.png" alt="">
   <div id="hud">
-    <div>Уровень <span id="lvl">1</span>/10</div>
-    <div class="mid">💍 <span id="rings">0</span></div>
+    <div>Ур. <span id="lvl">1</span>/10</div>
+    <div>💍 <span id="rings">0</span></div>
+    <div>⏱ <span id="timer">0.0</span></div>
     <div>🏆 <span id="score">0</span></div>
   </div>
   <div id="overlay">
     <h1>🎅 Кирсанов-Боунс</h1>
-    <p>Компьютер: <b>← →</b> — бег, <b>↑ / Пробел</b> — прыжок.<br>
+    <p>Компьютер: <b>← →</b> — бег, <b>↑ / Пробел</b> — прыжок (двойной!).<br>
        Телефон: веди пальцем влево-вправо, тап — прыжок.<br>
-       Собирай кольца 💍, избегай шипов ⚠️, воды 💧 и монстров 👾. 10 уровней!</p>
+       Собирай кольца 💍, избегай шипов ⚠️, воды 💧 и злых вкусняшек 👾. 10 уровней!</p>
     <button id="startBtn">ИГРАТЬ</button>
   </div>
-  <div id="hint">← → — бег, ↑ / Пробел — прыжок</div>
+  <div id="hint">← → — бег, ↑ / Пробел — прыжок (двойной)</div>
 </div>
 
 <script>
@@ -149,60 +150,60 @@ function makeLevels() {
       spikes:[{x:400,y:790,w:60,h:40},{x:900,y:710,w:50,h:40},{x:1250,y:630,w:50,h:40},{x:1700,y:710,w:60,h:40}],
       monsters:[], finish:{x:2300,y:590,w:40,h:80}, water:950 },
 
-    { name:"Первый монстр", length:2600,
+    { name:"Первый враг", length:2600,
       platforms:[{x:0,y:820,w:800,h:40},{x:900,y:740,w:500,h:40},{x:1500,y:660,w:500,h:40},{x:2100,y:740,w:500,h:40}],
       rings:[{x:250,y:780},{x:600,y:760},{x:1000,y:700},{x:1300,y:700},{x:1600,y:620},{x:1900,y:620},{x:2200,y:700},{x:2450,y:700}],
       spikes:[{x:1400,y:700,w:60,h:40},{x:2000,y:780,w:60,h:40}],
-      monsters:[{x:400,y:780,w:70,h:45,minX:150,maxX:700,speed:140},{x:1700,y:620,w:65,h:45,minX:1550,maxX:1900,speed:170}],
+      monsters:[{type:'burger',x:400,y:780,w:70,h:45,minX:150,maxX:700,speed:140},{type:'shawarma',x:1700,y:620,w:70,h:45,minX:1550,maxX:1900,speed:170}],
       finish:{x:2480,y:660,w:40,h:80}, water:950 },
 
     { name:"Подъём", length:2600,
       platforms:[{x:0,y:840,w:400,h:40},{x:500,y:750,w:400,h:40},{x:1000,y:660,w:400,h:40},{x:1500,y:570,w:400,h:40},{x:2000,y:480,w:600,h:40}],
       rings:[{x:200,y:800},{x:650,y:710},{x:1150,y:620},{x:1650,y:530},{x:2100,y:440},{x:2300,y:440},{x:2480,y:440}],
       spikes:[{x:600,y:710,w:50,h:40},{x:1100,y:620,w:50,h:40},{x:1600,y:530,w:50,h:40}],
-      monsters:[{x:700,y:710,w:65,h:45,minX:520,maxX:880,speed:170},{x:1200,y:620,w:65,h:45,minX:1020,maxX:1380,speed:180}],
+      monsters:[{type:'cola',x:700,y:710,w:65,h:45,minX:520,maxX:880,speed:170},{type:'burger',x:1200,y:620,w:65,h:45,minX:1020,maxX:1380,speed:180}],
       finish:{x:2480,y:400,w:40,h:80}, water:980 },
 
     { name:"Спуск", length:2600,
       platforms:[{x:0,y:400,w:500,h:40},{x:600,y:490,w:400,h:40},{x:1100,y:580,w:400,h:40},{x:1600,y:670,w:400,h:40},{x:2100,y:760,w:500,h:40}],
       rings:[{x:250,y:360},{x:750,y:450},{x:1250,y:540},{x:1750,y:630},{x:2200,y:720},{x:2450,y:720}],
       spikes:[{x:700,y:450,w:50,h:40},{x:1200,y:540,w:50,h:40},{x:1700,y:630,w:50,h:40}],
-      monsters:[{x:800,y:450,w:65,h:45,minX:620,maxX:980,speed:170},{x:1300,y:540,w:65,h:45,minX:1120,maxX:1480,speed:190}],
+      monsters:[{type:'shawarma',x:800,y:450,w:65,h:45,minX:620,maxX:980,speed:170},{type:'cola',x:1300,y:540,w:65,h:45,minX:1120,maxX:1480,speed:190}],
       finish:{x:2480,y:680,w:40,h:80}, water:980 },
 
     { name:"Зигзаг", length:2800,
       platforms:[{x:0,y:820,w:350,h:40},{x:450,y:700,w:300,h:40},{x:850,y:820,w:300,h:40},{x:1250,y:700,w:300,h:40},{x:1650,y:580,w:300,h:40},{x:2050,y:700,w:300,h:40},{x:2450,y:580,w:400,h:40}],
       rings:[{x:150,y:780},{x:550,y:660},{x:950,y:780},{x:1350,y:660},{x:1750,y:540},{x:2150,y:660},{x:2550,y:540},{x:2700,y:540}],
       spikes:[{x:480,y:660,w:40,h:40},{x:880,y:780,w:40,h:40},{x:1280,y:660,w:40,h:40},{x:1680,y:540,w:40,h:40},{x:2080,y:660,w:40,h:40}],
-      monsters:[{x:600,y:660,w:65,h:45,minX:450,maxX:740,speed:190},{x:1400,y:660,w:65,h:45,minX:1250,maxX:1540,speed:200},{x:2200,y:660,w:65,h:45,minX:2050,maxX:2340,speed:210}],
+      monsters:[{type:'burger',x:600,y:660,w:65,h:45,minX:450,maxX:740,speed:190},{type:'shawarma',x:1400,y:660,w:65,h:45,minX:1250,maxX:1540,speed:200},{type:'cola',x:2200,y:660,w:65,h:45,minX:2050,maxX:2340,speed:210}],
       finish:{x:2700,y:540,w:40,h:80}, water:980 },
 
     { name:"Пропасть", length:2800,
       platforms:[{x:0,y:820,w:300,h:40},{x:450,y:740,w:200,h:40},{x:800,y:660,w:200,h:40},{x:1150,y:580,w:200,h:40},{x:1500,y:660,w:200,h:40},{x:1850,y:740,w:200,h:40},{x:2200,y:660,w:200,h:40},{x:2550,y:580,w:250,h:40}],
       rings:[{x:150,y:780},{x:550,y:700},{x:900,y:620},{x:1250,y:540},{x:1600,y:620},{x:1950,y:700},{x:2300,y:620},{x:2650,y:540},{x:2720,y:540}],
       spikes:[{x:480,y:700,w:40,h:40},{x:830,y:620,w:40,h:40},{x:1180,y:540,w:40,h:40},{x:1530,y:620,w:40,h:40},{x:1880,y:700,w:40,h:40},{x:2230,y:620,w:40,h:40}],
-      monsters:[{x:530,y:700,w:60,h:42,minX:450,maxX:620,speed:200},{x:1580,y:620,w:60,h:42,minX:1500,maxX:1670,speed:210}],
+      monsters:[{type:'shawarma',x:530,y:700,w:60,h:42,minX:450,maxX:620,speed:200},{type:'cola',x:1580,y:620,w:60,h:42,minX:1500,maxX:1670,speed:210}],
       finish:{x:2720,y:540,w:40,h:80}, water:980 },
 
     { name:"Башня", length:2600,
       platforms:[{x:0,y:880,w:600,h:40},{x:700,y:790,w:250,h:40},{x:1050,y:700,w:250,h:40},{x:1400,y:610,w:250,h:40},{x:1750,y:520,w:250,h:40},{x:2100,y:430,w:500,h:40}],
       rings:[{x:300,y:840},{x:825,y:750},{x:1175,y:660},{x:1525,y:570},{x:1875,y:480},{x:2200,y:390},{x:2450,y:390}],
       spikes:[{x:730,y:750,w:40,h:40},{x:1080,y:660,w:40,h:40},{x:1430,y:570,w:40,h:40},{x:1780,y:480,w:40,h:40}],
-      monsters:[{x:800,y:750,w:60,h:42,minX:700,maxX:930,speed:190},{x:1150,y:660,w:60,h:42,minX:1050,maxX:1280,speed:200},{x:1500,y:570,w:60,h:42,minX:1400,maxX:1630,speed:210},{x:1850,y:480,w:60,h:42,minX:1750,maxX:1980,speed:220}],
+      monsters:[{type:'burger',x:800,y:750,w:60,h:42,minX:700,maxX:930,speed:190},{type:'cola',x:1150,y:660,w:60,h:42,minX:1050,maxX:1280,speed:200},{type:'shawarma',x:1500,y:570,w:60,h:42,minX:1400,maxX:1630,speed:210},{type:'burger',x:1850,y:480,w:60,h:42,minX:1750,maxX:1980,speed:220}],
       finish:{x:2480,y:390,w:40,h:80}, water:980 },
 
     { name:"Лабиринт", length:2800,
       platforms:[{x:0,y:820,w:400,h:40},{x:500,y:820,w:300,h:40},{x:500,y:680,w:300,h:140},{x:900,y:700,w:400,h:40},{x:1400,y:700,w:200,h:200},{x:900,y:520,w:400,h:40},{x:1700,y:520,w:500,h:40},{x:2300,y:620,w:500,h:40}],
       rings:[{x:200,y:780},{x:650,y:780},{x:1050,y:660},{x:1650,y:480},{x:1900,y:480},{x:2500,y:580},{x:2720,y:580}],
       spikes:[{x:600,y:780,w:40,h:40},{x:1000,y:660,w:40,h:40},{x:2400,y:580,w:40,h:40}],
-      monsters:[{x:700,y:780,w:60,h:42,minX:520,maxX:880,speed:190},{x:1100,y:660,w:60,h:42,minX:920,maxX:1280,speed:200},{x:1850,y:480,w:60,h:42,minX:1720,maxX:2180,speed:220}],
+      monsters:[{type:'cola',x:700,y:780,w:60,h:42,minX:520,maxX:880,speed:190},{type:'burger',x:1100,y:660,w:60,h:42,minX:920,maxX:1280,speed:200},{type:'shawarma',x:1850,y:480,w:60,h:42,minX:1720,maxX:2180,speed:220}],
       finish:{x:2720,y:580,w:40,h:80}, water:980 },
 
     { name:"Финал", length:3000,
       platforms:[{x:0,y:850,w:400,h:40},{x:500,y:770,w:250,h:40},{x:850,y:690,w:250,h:40},{x:1200,y:610,w:250,h:40},{x:1550,y:530,w:250,h:40},{x:1900,y:450,w:250,h:40},{x:2250,y:530,w:250,h:40},{x:2600,y:610,w:400,h:40}],
       rings:[{x:200,y:810},{x:625,y:730},{x:975,y:650},{x:1325,y:570},{x:1675,y:490},{x:2025,y:410},{x:2375,y:490},{x:2750,y:570},{x:2900,y:570}],
       spikes:[{x:520,y:730,w:40,h:40},{x:870,y:650,w:40,h:40},{x:1220,y:570,w:40,h:40},{x:1570,y:490,w:40,h:40},{x:1920,y:410,w:40,h:40},{x:2270,y:490,w:40,h:40}],
-      monsters:[{x:600,y:730,w:60,h:42,minX:500,maxX:750,speed:200},{x:950,y:650,w:60,h:42,minX:850,maxX:1100,speed:210},{x:1300,y:570,w:60,h:42,minX:1200,maxX:1450,speed:220},{x:1650,y:490,w:60,h:42,minX:1550,maxX:1800,speed:230},{x:2000,y:410,w:60,h:42,minX:1900,maxX:2150,speed:240},{x:2350,y:490,w:60,h:42,minX:2250,maxX:2500,speed:250}],
+      monsters:[{type:'burger',x:600,y:730,w:60,h:42,minX:500,maxX:750,speed:200},{type:'shawarma',x:950,y:650,w:60,h:42,minX:850,maxX:1100,speed:210},{type:'cola',x:1300,y:570,w:60,h:42,minX:1200,maxX:1450,speed:220},{type:'burger',x:1650,y:490,w:60,h:42,minX:1550,maxX:1800,speed:230},{type:'shawarma',x:2000,y:410,w:60,h:42,minX:1900,maxX:2150,speed:240},{type:'cola',x:2350,y:490,w:60,h:42,minX:2250,maxX:2500,speed:250}],
       finish:{x:2900,y:570,w:40,h:80}, water:980 }
   ];
 }
@@ -212,14 +213,14 @@ const G = {
   running:false, dead:false, win:false,
   levels: makeLevels(), levelIndex:0, level:null,
   rings:0, ringsTotal:0, score:0, time:0,
-  player:{ x:100, y:700, vx:0, vy:0, r:34, onGround:false, rot:0 },
+  player:{ x:100, y:700, vx:0, vy:0, r:34, onGround:false, rot:0, jumpsLeft:2 },
   keys:{ left:false, right:false, up:false },
   touchDir: 0,
   particles:[], shake:0, banner:null, cameraX:0,
-  snow: []
+  snow: [], levelCompleteInfo: null
 };
 
-const GRAVITY = 1900, MOVE_ACC = 2600, MOVE_MAX = 520, JUMP_V = -820, FRICTION = 0.86;
+const GRAVITY = 1900, MOVE_ACC = 2600, MOVE_MAX = 520, JUMP_V = -880, DOUBLE_JUMP_V = -760, FRICTION = 0.86;
 
 function worldPxY(y) { return y * H / 1000; }
 function scaleXForLevel(lv) { return W / 1000; }
@@ -232,12 +233,14 @@ function loadLevel(idx) {
   G.rings = 0; G.ringsTotal = lv.rings.length;
   G.time = 0; G.dead = false; G.win = false;
   G.particles = []; G.shake = 0; G.cameraX = 0;
-  G.banner = { text: 'Уровень ' + (idx+1) + ': ' + lv.name, t: 0 };
+  G.levelCompleteInfo = null;
+  G.banner = { text: 'УРОВЕНЬ ' + (idx+1) + ' — ' + lv.name.toUpperCase(), t: 0, big: true };
   curScaleX = scaleXForLevel(lv);
   const firstPlat = lv.platforms[0];
   G.player.x = (firstPlat.x + 80) * curScaleX;
   G.player.y = worldPxY(firstPlat.y) - G.player.r - 2;
   G.player.vx = 0; G.player.vy = 0; G.player.onGround = false; G.player.rot = 0;
+  G.player.jumpsLeft = 2;
   G.level = {
     ...lv,
     rings: lv.rings.map(r => ({ ...r, taken:false })),
@@ -256,6 +259,7 @@ function loadLevel(idx) {
 function updateHUD() {
   document.getElementById('lvl').textContent = G.levelIndex + 1;
   document.getElementById('rings').textContent = G.rings + ' / ' + G.ringsTotal;
+  document.getElementById('timer').textContent = G.time.toFixed(1);
   document.getElementById('score').textContent = G.score;
 }
 
@@ -279,7 +283,7 @@ function onPointerMove(e){ if(!touchActive) return; const dx=e.clientX-touchStar
   if(Math.abs(dx)>10 && Math.abs(dx)>Math.abs(dy)) G.touchDir = dx>0?1:-1; else if(Math.abs(dx)<=10) G.touchDir=0;
 }
 function onPointerUp(e){ if(!touchActive) return; const dt=performance.now()-touchStartTime;
-  if(!touchMoved && dt<300){ G.keys.up=true; setTimeout(()=>{G.keys.up=false;},120); }
+  if(!touchMoved && dt<300){ doJump(); }
   touchActive=false; G.touchDir=0;
 }
 cv.addEventListener('pointerdown', onPointerDown);
@@ -287,6 +291,17 @@ cv.addEventListener('pointermove', onPointerMove);
 cv.addEventListener('pointerup', onPointerUp);
 cv.addEventListener('pointercancel', onPointerUp);
 cv.addEventListener('pointerleave', onPointerUp);
+
+function doJump() {
+  const p = G.player;
+  if (!G.running || G.dead || G.win) return;
+  if (p.jumpsLeft > 0) {
+    p.vy = p.onGround ? JUMP_V : DOUBLE_JUMP_V;
+    p.onGround = false;
+    p.jumpsLeft--;
+    sndJump();
+  }
+}
 
 function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
   return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
@@ -303,7 +318,7 @@ function update(dt) {
   const p = G.player, lv = G.level;
   const sX = curScaleX;
 
-  if (G.banner) { G.banner.t += dt; if (G.banner.t > 2.2) G.banner = null; }
+  if (G.banner) { G.banner.t += dt; if (G.banner.t > 2.4) G.banner = null; }
 
   lv.monsters.forEach(m => {
     m.x += m.dir * m.speed * dt;
@@ -319,7 +334,10 @@ function update(dt) {
   if (right) p.vx += MOVE_ACC * dt;
   if (!left && !right) p.vx *= FRICTION;
   p.vx = Math.max(-MOVE_MAX, Math.min(MOVE_MAX, p.vx));
-  if (up && p.onGround) { p.vy = JUMP_V; p.onGround = false; sndJump(); }
+  if (up) {
+    doJump();
+    G.keys.up = false; // чтобы не срабатывало много раз подряд
+  }
 
   p.vy += GRAVITY * dt;
   p.x += p.vx * dt;
@@ -337,7 +355,7 @@ function update(dt) {
       const prevX = p.x - p.vx * dt;
       const prevY = p.y - p.vy * dt;
       const wasAbove = (prevY + p.r) <= py + 2;
-      if (wasAbove && p.vy >= 0) { p.y = py - p.r; p.vy = 0; p.onGround = true; }
+      if (wasAbove && p.vy >= 0) { p.y = py - p.r; p.vy = 0; p.onGround = true; p.jumpsLeft = 2; }
       else {
         if (prevX < px) { p.x = px - p.r; p.vx = 0; }
         else if (prevX > px + pw) { p.x = px + pw + p.r; p.vx = 0; }
@@ -381,6 +399,8 @@ function update(dt) {
     if (s.y > H) { s.y = -10; s.x = Math.random() * W; }
     if (s.x < -10) s.x = W + 10;
   });
+
+  updateHUD();
 }
 function spawnParticles(x, y, color) {
   for (let i = 0; i < 14; i++)
@@ -389,18 +409,27 @@ function spawnParticles(x, y, color) {
 function die() {
   if (G.dead) return;
   G.dead = true; sndDeath(); G.shake = 20;
-  G.banner = { text: 'Ой! Попробуй ещё', t: 0 };
+  G.banner = { text: 'Ой! Попробуй ещё', t: 0, big: false };
   setTimeout(() => { if (G.running) loadLevel(G.levelIndex); }, 1200);
+}
+function starsForLevel() {
+  const missed = G.ringsTotal - G.rings;
+  if (missed === 0) return 3;
+  if (missed <= 2) return 2;
+  if (missed <= 4) return 1;
+  return 0;
 }
 function winLevel() {
   G.win = true; G.score += 50; updateHUD();
+  const stars = starsForLevel();
+  const time = G.time;
   const last = G.levelIndex >= G.levels.length - 1;
-  G.banner = { text: last ? '🏆 Победа! Все 10 уровней!' : '✅ Уровень пройден!', t: 0, big: true };
+  G.levelCompleteInfo = { stars, time, last };
   if (last) sndFinalWin(); else sndWin();
   setTimeout(() => {
-    if (!last) { loadLevel(G.levelIndex + 1); G.win = false; }
+    if (!last) { loadLevel(G.levelIndex + 1); G.win = false; G.levelCompleteInfo = null; }
     else showFinal();
-  }, 1600);
+  }, 2600);
 }
 function showFinal() {
   G.running = false;
@@ -413,7 +442,7 @@ function showFinal() {
   if (music) music.pause();
 }
 
-// ===== ФОН (зимний лес) =====
+// ===== ФОН =====
 function drawBackground() {
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, '#0a1730');
@@ -499,6 +528,119 @@ function drawFir(x, baseY, halfW, height, color) {
   ctx.fillRect(x - halfW * 0.08, baseY - height * 0.15, halfW * 0.16, height * 0.2);
 }
 
+// ===== РИСОВАНИЕ МОНСТРОВ (еда с руками) =====
+function drawMonster(m) {
+  const sX = curScaleX;
+  const mx = m.x * sX, my = worldPxY(m.y), mw = m.w * sX, mh = m.h * H / 1000;
+  const cx = mx + mw / 2, cy = my + mh / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Тень
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(0, mh/2 + 4, mw*0.55, 5, 0, 0, Math.PI*2); ctx.fill();
+
+  // Руки (машут)
+  const armWave = Math.sin(G.time * 8 + m.x) * 0.4;
+  ctx.save();
+  ctx.rotate(-armWave);
+  ctx.fillStyle = '#ffcc80';
+  ctx.strokeStyle = '#c96f32';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-mw*0.65, -mh*0.15, mw*0.25, mh*0.22, 6);
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.rotate(armWave);
+  ctx.fillStyle = '#ffcc80';
+  ctx.strokeStyle = '#c96f32';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(mw*0.4, -mh*0.15, mw*0.25, mh*0.22, 6);
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  // Тело
+  if (m.type === 'burger') {
+    // Булочка верх
+    ctx.fillStyle = '#f0a830';
+    ctx.beginPath();
+    ctx.arc(0, -mh*0.18, mw*0.55, Math.PI, 0);
+    ctx.fill();
+    // Кунжут
+    ctx.fillStyle = '#fff8dc';
+    for (let k = -2; k <= 2; k++) {
+      ctx.beginPath(); ctx.arc(k * mw*0.18, -mh*0.32, mw*0.04, 0, Math.PI*2); ctx.fill();
+    }
+    // Салат
+    ctx.fillStyle = '#4caf50';
+    ctx.beginPath();
+    ctx.moveTo(-mw*0.55, -mh*0.18);
+    ctx.lineTo(-mw*0.4, -mh*0.05);
+    ctx.lineTo(-mw*0.2, -mh*0.18);
+    ctx.lineTo(0, -mh*0.05);
+    ctx.lineTo(mw*0.2, -mh*0.18);
+    ctx.lineTo(mw*0.4, -mh*0.05);
+    ctx.lineTo(mw*0.55, -mh*0.18);
+    ctx.closePath(); ctx.fill();
+    // Котлета
+    ctx.fillStyle = '#6d3f1e';
+    ctx.beginPath(); ctx.roundRect(-mw*0.55, -mh*0.08, mw*1.1, mh*0.18, 6); ctx.fill();
+    // Нижняя булка
+    ctx.fillStyle = '#d98c2b';
+    ctx.beginPath(); ctx.roundRect(-mw*0.55, mh*0.1, mw*1.1, mh*0.22, 8); ctx.fill();
+  } else if (m.type === 'shawarma') {
+    // Шаурма — рулет
+    ctx.fillStyle = '#e8c07a';
+    ctx.beginPath(); ctx.roundRect(-mw*0.5, -mh*0.35, mw*1.0, mh*0.9, 10); ctx.fill();
+    // Начинка (полосы)
+    ctx.fillStyle = '#c0392b';
+    for (let k = -3; k <= 3; k++) {
+      ctx.fillRect(-mw*0.45, k * mh*0.12 - 3, mw*0.9, 5);
+    }
+    ctx.fillStyle = '#4caf50';
+    for (let k = -2; k <= 2; k++) {
+      ctx.fillRect(-mw*0.42, k * mh*0.14 + 4, mw*0.84, 4);
+    }
+    // верх-загиб
+    ctx.fillStyle = '#d9a75b';
+    ctx.beginPath(); ctx.ellipse(0, -mh*0.35, mw*0.5, mh*0.12, 0, 0, Math.PI*2); ctx.fill();
+  } else if (m.type === 'cola') {
+    // Банка колы
+    ctx.fillStyle = '#c62828';
+    ctx.beginPath(); ctx.roundRect(-mw*0.42, -mh*0.5, mw*0.84, mh*1.0, 8); ctx.fill();
+    // серебристый верх/низ
+    ctx.fillStyle = '#cfd8dc';
+    ctx.beginPath(); ctx.roundRect(-mw*0.42, -mh*0.55, mw*0.84, mh*0.14, 4); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(-mw*0.42, mh*0.4, mw*0.84, mh*0.12, 4); ctx.fill();
+    // полоска-этикетка
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${mh*0.35}px Arial`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('COLA', 0, 0);
+  }
+
+  // Глаза
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-mw*0.2, -mh*0.12, mw*0.11, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(mw*0.2, -mh*0.12, mw*0.11, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#000';
+  const es = m.dir * mw * 0.04;
+  ctx.beginPath(); ctx.arc(-mw*0.2 + es, -mh*0.12, mw*0.055, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(mw*0.2 + es, -mh*0.12, mw*0.055, 0, Math.PI*2); ctx.fill();
+  // Брови злые
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(-mw*0.33, -mh*0.26); ctx.lineTo(-mw*0.1, -mh*0.2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(mw*0.33, -mh*0.26); ctx.lineTo(mw*0.1, -mh*0.2); ctx.stroke();
+  // Рот
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, mh*0.14, mw*0.14, 0.1, Math.PI - 0.1); ctx.stroke();
+
+  ctx.restore();
+}
+
 // ===== УРОВЕНЬ =====
 function drawLevel() {
   const lv = G.level; if (!lv) return;
@@ -548,23 +690,7 @@ function drawLevel() {
     ctx.restore();
   }
 
-  for (const m of lv.monsters) {
-    const mx = m.x * sX, my = worldPxY(m.y), mw = m.w * sX, mh = m.h * H / 1000;
-    ctx.save(); ctx.translate(mx, my);
-    const g = ctx.createLinearGradient(0, 0, 0, mh);
-    g.addColorStop(0, '#ff4081'); g.addColorStop(1, '#c2185b');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(0, 0, mw, mh, 8); ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(mw * 0.3, mh * 0.4, mw * 0.12, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(mw * 0.7, mh * 0.4, mw * 0.12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#000';
-    const es = m.dir * mw * 0.04;
-    ctx.beginPath(); ctx.arc(mw * 0.3 + es, mh * 0.4, mw * 0.06, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(mw * 0.7 + es, mh * 0.4, mw * 0.06, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(mw * 0.5, mh * 0.78, mw * 0.16, 0.1, Math.PI - 0.1); ctx.stroke();
-    ctx.restore();
-  }
+  for (const m of lv.monsters) drawMonster(m);
 
   const f = lv.finish;
   const fx = f.x * sX, fy = worldPxY(f.y), fw = f.w * sX, fh = f.h * H / 1000;
@@ -577,7 +703,7 @@ function drawLevel() {
   ctx.closePath(); ctx.fill();
 
   if (G.rings < G.ringsTotal) {
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.font = '13px Arial'; ctx.textAlign = 'center';
     ctx.fillText('Собери все кольца!', fx + fw/2, fy - 10);
   }
@@ -625,19 +751,89 @@ function drawPlayer() {
   ctx.restore();
 }
 
+// ===== ПЛАШКИ / СТАРТОВЫЙ БАННЕР / ЗАВЕРШЕНИЕ УРОВНЯ =====
 function drawBanner() {
   if (!G.banner) return;
   const b = G.banner;
-  const alpha = b.t < 0.3 ? b.t / 0.3 : (b.t > 1.8 ? (2.2 - b.t) / 0.4 : 1);
+  const alpha = b.t < 0.3 ? b.t / 0.3 : (b.t > 1.8 ? (2.4 - b.t) / 0.6 : 1);
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-  const fontSize = b.big ? Math.min(W * 0.07, 34) : Math.min(W * 0.05, 22);
+  const fontSize = b.big ? Math.min(W * 0.075, 36) : Math.min(W * 0.05, 22);
   ctx.font = `900 ${fontSize}px Arial`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = '#000'; ctx.shadowBlur = 14;
+  // подложка
+  const text = b.text;
+  const tw = ctx.measureText(text).width;
+  const px = W/2, py = H * 0.18;
+  if (b.big) {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.beginPath(); ctx.roundRect(px - tw/2 - 16, py - fontSize*0.75, tw + 32, fontSize*1.5, 16); ctx.fill();
+  }
   ctx.fillStyle = b.big ? '#ffd54f' : '#fff';
-  ctx.fillText(b.text, W / 2, H * 0.18);
+  ctx.fillText(text, px, py);
+  ctx.restore();
+}
+
+function drawLevelComplete() {
+  if (!G.levelCompleteInfo) return;
+  const info = G.levelCompleteInfo;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W/2, cy = H/2;
+
+  ctx.fillStyle = '#fff';
+  ctx.font = `900 ${Math.min(W*0.07, 34)}px Arial`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 14;
+  ctx.fillText(info.last ? '🏆 ПОБЕДА!' : 'УРОВЕНЬ ПРОЙДЕН!', cx, cy - H*0.2);
+
+  // Звёзды
+  const starSize = Math.min(W*0.09, 46);
+  const starY = cy - H*0.05;
+  for (let i = 0; i < 3; i++) {
+    const sx = cx + (i - 1) * starSize * 1.25;
+    drawStar(sx, starY, starSize, i < info.stars);
+  }
+
+  ctx.fillStyle = '#ffd54f';
+  ctx.font = `700 ${Math.min(W*0.05, 22)}px Arial`;
+  ctx.fillText(`⏱ ${info.time.toFixed(1)} сек`, cx, cy + H*0.08);
+
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 ${Math.min(W*0.045, 18)}px Arial`;
+  const missed = G.ringsTotal - G.rings;
+  const msg = info.stars === 3 ? 'Все кольца собраны! Идеально!' :
+              missed === 1 ? `Пропущено 1 кольцо` :
+              missed > 1 ? `Пропущено колец: ${missed}` : '';
+  if (msg) ctx.fillText(msg, cx, cy + H*0.15);
+
+  ctx.restore();
+}
+function drawStar(x, y, size, filled) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? size * 0.55 : size * 0.24;
+    const a = -Math.PI/2 + i * Math.PI/5;
+    const px = Math.cos(a) * r, py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  if (filled) {
+    ctx.fillStyle = '#ffd54f';
+    ctx.shadowColor = '#ffd54f';
+    ctx.shadowBlur = 18;
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -659,9 +855,9 @@ function loop(ts) {
   ctx.restore();
 
   drawBanner();
+  drawLevelComplete();
 
   if (G.dead) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, W, H); }
-  if (G.win) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, 0, W, H); }
 
   requestAnimationFrame(loop);
 }
