@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Кирсанов-Боунс — зимний лес, 10 уровней</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body {
+    height:100%; overflow:hidden; background:#0b1a2e;
+    font-family:-apple-system,"Segoe UI",Roboto,sans-serif;
+    touch-action:none; -webkit-user-select:none; user-select:none;
+  }
+  #game {
+    position:relative; width:100vw;
+    height:100vh; height:100dvh; height:var(--app-h, 100dvh);
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+  canvas { display:block; width:100%; height:100%; }
+  #hud {
+    position:absolute; top:12px; left:12px; right:12px;
+    display:flex; justify-content:space-between; align-items:center;
+    color:#fff; font-weight:700; font-size:16px; text-shadow:0 2px 6px #000;
+    pointer-events:none; z-index:5; gap:8px;
+  }
+  #hud .mid { font-size:15px; opacity:.9; }
+  #overlay {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:16px;
+    background:rgba(5,15,30,.9); color:#fff; text-align:center; padding:20px; z-index:10;
+  }
+  #overlay h1 { font-size:26px; line-height:1.2; }
+  #overlay p { font-size:15px; opacity:.85; max-width:360px; line-height:1.45; }
+  #overlay button {
+    background:linear-gradient(135deg,#e53935,#ff6f00); color:#fff; border:none;
+    padding:16px 34px; border-radius:14px; font-size:20px; font-weight:800;
+    cursor:pointer; box-shadow:0 8px 24px rgba(229,57,53,.5);
+  }
+  #overlay.hidden { display:none; }
+  #hint {
+    position:absolute; bottom:calc(14px + env(safe-area-inset-bottom));
+    left:0; right:0; text-align:center; color:#fff; opacity:.55;
+    font-size:12px; pointer-events:none; z-index:5;
+  }
+  #heroHidden { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="cv"></canvas>
+  <img id="heroHidden" src="hero1.png" alt="">
+  <div id="hud">
+    <div>Уровень <span id="lvl">1</span>/10</div>
+    <div class="mid">💍 <span id="rings">0</span></div>
+    <div>🏆 <span id="score">0</span></div>
+  </div>
+  <div id="overlay">
+    <h1>🎅 Кирсанов-Боунс</h1>
+    <p>Компьютер: <b>← →</b> — бег, <b>↑ / Пробел</b> — прыжок.<br>
+       Телефон: веди пальцем влево-вправо, тап — прыжок.<br>
+       Собирай кольца 💍, избегай шипов ⚠️, воды 💧 и монстров 👾. 10 уровней!</p>
+    <button id="startBtn">ИГРАТЬ</button>
+  </div>
+  <div id="hint">← → — бег, ↑ / Пробел — прыжок</div>
+</div>
+
+<script>
+const HERO_IMG = "hero1.png";
+const MUSIC_FILE = "music.mp3";
+const JUMP_SOUND = "jump.mp3";
+const RING_SOUND = "ring.mp3";
+const DIE_SOUND = "die.mp3";
+const WIN_SOUND = "win.mp3";
+
+const gameEl = document.getElementById('game');
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W, H, DPR;
+
+function applyViewportHeight() {
+  const vv = window.visualViewport;
+  const h = vv ? vv.height : window.innerHeight;
+  gameEl.style.setProperty('--app-h', h + 'px');
+}
+applyViewportHeight();
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => { applyViewportHeight(); resize(); });
+}
+window.addEventListener('orientationchange', () => setTimeout(() => { applyViewportHeight(); resize(); }, 300));
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', () => { applyViewportHeight(); resize(); });
+resize();
+
+const heroImg = document.getElementById('heroHidden');
+
+// ===== ЗВУКИ =====
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+function beep(freq, dur, type, vol, delay) {
+  ensureAudio();
+  const t = audioCtx.currentTime + (delay || 0);
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function playFile(audio, fallback) {
+  if (audio && audio._ok) {
+    try { audio.currentTime = 0; audio.play().catch(fallback); return; } catch(e) {}
+  }
+  fallback && fallback();
+}
+const jumpAudio = new Audio(JUMP_SOUND); jumpAudio._ok = true; jumpAudio.onerror = () => jumpAudio._ok = false;
+const ringAudio = new Audio(RING_SOUND); ringAudio._ok = true; ringAudio.onerror = () => ringAudio._ok = false;
+const dieAudio  = new Audio(DIE_SOUND);  dieAudio._ok = true;  dieAudio.onerror  = () => dieAudio._ok = false;
+const winAudio  = new Audio(WIN_SOUND);  winAudio._ok = true;  winAudio.onerror  = () => winAudio._ok = false;
+const music = new Audio(MUSIC_FILE); music.loop = true; music.volume = 0.35;
+
+function sndJump()  { playFile(jumpAudio, () => beep(520, 0.12, 'triangle', 0.2)); }
+function sndRing()  { playFile(ringAudio, () => { beep(880, 0.12, 'sine', 0.22); beep(1200, 0.1, 'sine', 0.18, 0.08); }); }
+function sndDeath() { playFile(dieAudio,  () => { beep(180, 0.4, 'sawtooth', 0.25); beep(110, 0.5, 'sawtooth', 0.2, 0.15); }); }
+function sndWin()   { playFile(winAudio,  () => { [523,659,784,1046,1318].forEach((f,i)=>beep(f,0.18,'triangle',0.24,i*0.11)); beep(1568,0.4,'sine',0.2,0.6); }); }
+function sndFinalWin() { [523,659,784,1046,1318,1568,2093].forEach((f,i)=>beep(f,0.2,'triangle',0.25,i*0.12)); beep(261,0.6,'sine',0.2,0.9); beep(392,0.6,'sine',0.18,0.9); }
+
+// ===== МИР =====
+// Все координаты в игровых единицах: X — длина уровня, Y — 0 (верх) .. 1000 (низ)
+function makeLevels() {
+  return [
+    { name:"Разминка", length:2400,
+      platforms:[{x:0,y:820,w:700,h:40},{x:800,y:740,w:400,h:40},{x:1300,y:660,w:400,h:40},{x:1800,y:740,w:600,h:40}],
+      rings:[{x:250,y:780},{x:500,y:740},{x:900,y:700},{x:1100,y:680},{x:1400,y:620},{x:1600,y:620},{x:1900,y:700},{x:2100,y:700},{x:2300,y:700}],
+      spikes:[], monsters:[], finish:{x:2300,y:660,w:40,h:80}, water:950 },
+
+    { name:"Шипы", length:2400,
+      platforms:[{x:0,y:830,w:500,h:40},{x:600,y:750,w:300,h:40},{x:1000,y:670,w:300,h:40},{x:1400,y:750,w:300,h:40},{x:1800,y:670,w:600,h:40}],
+      rings:[{x:250,y:790},{x:750,y:710},{x:1150,y:630},{x:1550,y:710},{x:1900,y:630},{x:2100,y:630},{x:2300,y:630}],
+      spikes:[{x:400,y:790,w:60,h:40},{x:900,y:710,w:50,h:40},{x:1250,y:630,w:50,h:40},{x:1700,y:710,w:60,h:40}],
+      monsters:[], finish:{x:2300,y:590,w:40,h:80}, water:950 },
+
+    { name:"Первый монстр", length:2600,
+      platforms:[{x:0,y:820,w:800,h:40},{x:900,y:740,w:500,h:40},{x:1500,y:660,w:500,h:40},{x:2100,y:740,w:500,h:40}],
+      rings:[{x:250,y:780},{x:600,y:760},{x:1000,y:700},{x:1300,y:700},{x:1600,y:620},{x:1900,y:620},{x:2200,y:700},{x:2450,y:700}],
+      spikes:[{x:1400,y:700,w:60,h:40},{x:2000,y:780,w:60,h:40}],
+      monsters:[{x:400,y:780,w:70,h:45,minX:150,maxX:700,speed:140},{x:1700,y:620,w:65,h:45,minX:1550,maxX:1900,speed:170}],
+      finish:{x:2480,y:660,w:40,h:80}, water:950 },
+
+    { name:"Подъём", length:2600,
+      platforms:[{x:0,y:840,w:400,h:40},{x:500,y:750,w:400,h:40},{x:1000,y:660,w:400,h:40},{x:1500,y:570,w:400,h:40},{x:2000,y:480,w:600,h:40}],
+      rings:[{x:200,y:800},{x:650,y:710},{x:1150,y:620},{x:1650,y:530},{x:2100,y:440},{x:2300,y:440},{x:2480,y:440}],
+      spikes:[{x:600,y:710,w:50,h:40},{x:1100,y:620,w:50,h:40},{x:1600,y:530,w:50,h:40}],
+      monsters:[{x:700,y:710,w:65,h:45,minX:520,maxX:880,speed:170},{x:1200,y:620,w:65,h:45,minX:1020,maxX:1380,speed:180}],
+      finish:{x:2480,y:400,w:40,h:80}, water:980 },
+
+    { name:"Спуск", length:2600,
+      platforms:[{x:0,y:400,w:500,h:40},{x:600,y:490,w:400,h:40},{x:1100,y:580,w:400,h:40},{x:1600,y:670,w:400,h:40},{x:2100,y:760,w:500,h:40}],
+      rings:[{x:250,y:360},{x:750,y:450},{x:1250,y:540},{x:1750,y:630},{x:2200,y:720},{x:2450,y:720}],
+      spikes:[{x:700,y:450,w:50,h:40},{x:1200,y:540,w:50,h:40},{x:1700,y:630,w:50,h:40}],
+      monsters:[{x:800,y:450,w:65,h:45,minX:620,maxX:980,speed:170},{x:1300,y:540,w:65,h:45,minX:1120,maxX:1480,speed:190}],
+      finish:{x:2480,y:680,w:40,h:80}, water:980 },
+
+    { name:"Зигзаг", length:2800,
+      platforms:[{x:0,y:820,w:350,h:40},{x:450,y:700,w:300,h:40},{x:850,y:820,w:300,h:40},{x:1250,y:700,w:300,h:40},{x:1650,y:580,w:300,h:40},{x:2050,y:700,w:300,h:40},{x:2450,y:580,w:400,h:40}],
+      rings:[{x:150,y:780},{x:550,y:660},{x:950,y:780},{x:1350,y:660},{x:1750,y:540},{x:2150,y:660},{x:2550,y:540},{x:2700,y:540}],
+      spikes:[{x:480,y:660,w:40,h:40},{x:880,y:780,w:40,h:40},{x:1280,y:660,w:40,h:40},{x:1680,y:540,w:40,h:40},{x:2080,y:660,w:40,h:40}],
+      monsters:[{x:600,y:660,w:65,h:45,minX:450,maxX:740,speed:190},{x:1400,y:660,w:65,h:45,minX:1250,maxX:1540,speed:200},{x:2200,y:660,w:65,h:45,minX:2050,maxX:2340,speed:210}],
+      finish:{x:2700,y:540,w:40,h:80}, water:980 },
+
+    { name:"Пропасть", length:2800,
+      platforms:[{x:0,y:820,w:300,h:40},{x:450,y:740,w:200,h:40},{x:800,y:660,w:200,h:40},{x:1150,y:580,w:200,h:40},{x:1500,y:660,w:200,h:40},{x:1850,y:740,w:200,h:40},{x:2200,y:660,w:200,h:40},{x:2550,y:580,w:250,h:40}],
+      rings:[{x:150,y:780},{x:550,y:700},{x:900,y:620},{x:1250,y:540},{x:1600,y:620},{x:1950,y:700},{x:2300,y:620},{x:2650,y:540},{x:2720,y:540}],
+      spikes:[{x:480,y:700,w:40,h:40},{x:830,y:620,w:40,h:40},{x:1180,y:540,w:40,h:40},{x:1530,y:620,w:40,h:40},{x:1880,y:700,w:40,h:40},{x:2230,y:620,w:40,h:40}],
+      monsters:[{x:530,y:700,w:60,h:42,minX:450,maxX:620,speed:200},{x:1580,y:620,w:60,h:42,minX:1500,maxX:1670,speed:210}],
+      finish:{x:2720,y:540,w:40,h:80}, water:980 },
+
+    { name:"Башня", length:2600,
+      platforms:[{x:0,y:880,w:600,h:40},{x:700,y:790,w:250,h:40},{x:1050,y:700,w:250,h:40},{x:1400,y:610,w:250,h:40},{x:1750,y:520,w:250,h:40},{x:2100,y:430,w:500,h:40}],
+      rings:[{x:300,y:840},{x:825,y:750},{x:1175,y:660},{x:1525,y:570},{x:1875,y:480},{x:2200,y:390},{x:2450,y:390}],
+      spikes:[{x:730,y:750,w:40,h:40},{x:1080,y:660,w:40,h:40},{x:1430,y:570,w:40,h:40},{x:1780,y:480,w:40,h:40}],
+      monsters:[{x:800,y:750,w:60,h:42,minX:700,maxX:930,speed:190},{x:1150,y:660,w:60,h:42,minX:1050,maxX:1280,speed:200},{x:1500,y:570,w:60,h:42,minX:1400,maxX:1630,speed:210},{x:1850,y:480,w:60,h:42,minX:1750,maxX:1980,speed:220}],
+      finish:{x:2480,y:390,w:40,h:80}, water:980 },
+
+    { name:"Лабиринт", length:2800,
+      platforms:[{x:0,y:820,w:400,h:40},{x:500,y:820,w:300,h:40},{x:500,y:680,w:300,h:140},{x:900,y:700,w:400,h:40},{x:1400,y:700,w:200,h:200},{x:900,y:520,w:400,h:40},{x:1700,y:520,w:500,h:40},{x:2300,y:620,w:500,h:40}],
+      rings:[{x:200,y:780},{x:650,y:780},{x:1050,y:660},{x:1650,y:480},{x:1900,y:480},{x:2500,y:580},{x:2720,y:580}],
+      spikes:[{x:600,y:780,w:40,h:40},{x:1000,y:660,w:40,h:40},{x:2400,y:580,w:40,h:40}],
+      monsters:[{x:700,y:780,w:60,h:42,minX:520,maxX:880,speed:190},{x:1100,y:660,w:60,h:42,minX:920,maxX:1280,speed:200},{x:1850,y:480,w:60,h:42,minX:1720,maxX:2180,speed:220}],
+      finish:{x:2720,y:580,w:40,h:80}, water:980 },
+
+    { name:"Финал", length:3000,
+      platforms:[{x:0,y:850,w:400,h:40},{x:500,y:770,w:250,h:40},{x:850,y:690,w:250,h:40},{x:1200,y:610,w:250,h:40},{x:1550,y:530,w:250,h:40},{x:1900,y:450,w:250,h:40},{x:2250,y:530,w:250,h:40},{x:2600,y:610,w:400,h:40}],
+      rings:[{x:200,y:810},{x:625,y:730},{x:975,y:650},{x:1325,y:570},{x:1675,y:490},{x:2025,y:410},{x:2375,y:490},{x:2750,y:570},{x:2900,y:570}],
+      spikes:[{x:520,y:730,w:40,h:40},{x:870,y:650,w:40,h:40},{x:1220,y:570,w:40,h:40},{x:1570,y:490,w:40,h:40},{x:1920,y:410,w:40,h:40},{x:2270,y:490,w:40,h:40}],
+      monsters:[{x:600,y:730,w:60,h:42,minX:500,maxX:750,speed:200},{x:950,y:650,w:60,h:42,minX:850,maxX:1100,speed:210},{x:1300,y:570,w:60,h:42,minX:1200,maxX:1450,speed:220},{x:1650,y:490,w:60,h:42,minX:1550,maxX:1800,speed:230},{x:2000,y:410,w:60,h:42,minX:1900,maxX:2150,speed:240},{x:2350,y:490,w:60,h:42,minX:2250,maxX:2500,speed:250}],
+      finish:{x:2900,y:570,w:40,h:80}, water:980 }
+  ];
+}
+
+// ===== СОСТОЯНИЕ =====
+const G = {
+  running:false, dead:false, win:false,
+  levels: makeLevels(), levelIndex:0, level:null,
+  rings:0, ringsTotal:0, score:0, time:0,
+  player:{ x:100, y:700, vx:0, vy:0, r:24, onGround:false, rot:0 },
+  keys:{ left:false, right:false, up:false },
+  touchDir: 0,
+  particles:[], shake:0, banner:null, cameraX:0,
+  snow: []
+};
+
+const GRAVITY = 1900, MOVE_ACC = 2600, MOVE_MAX = 520, JUMP_V = -820, FRICTION = 0.86;
+
+// Все объекты рисуем в координатах мира (W — ширина мира в пикселях = length * scale)
+function worldPxX(x, scale) { return x * scale; } // x — игровая единица (0..length)
+function worldPxY(y) { return y * H / 1000; }       // y — игровая единица (0..1000)
+function scaleXForLevel(lv) { return W / 1000; }     // 1000 игровых единиц X = 1 экран
+
+let curScaleX = 1;
+
+function loadLevel(idx) {
+  G.levelIndex = idx;
+  const lv = G.levels[idx];
+  G.rings = 0; G.ringsTotal = lv.rings.length;
+  G.time = 0; G.dead = false; G.win = false;
+  G.particles = []; G.shake = 0; G.cameraX = 0;
+  G.banner = { text: 'Уровень ' + (idx+1) + ': ' + lv.name, t: 0 };
+  curScaleX = scaleXForLevel(lv);
+  const firstPlat = lv.platforms[0];
+  G.player.x = (firstPlat.x + 80) * curScaleX;
+  G.player.y = worldPxY(firstPlat.y) - G.player.r - 2;
+  G.player.vx = 0; G.player.vy = 0; G.player.onGround = false; G.player.rot = 0;
+  G.level = {
+    ...lv,
+    rings: lv.rings.map(r => ({ ...r, taken:false })),
+    monsters: lv.monsters.map(m => ({ ...m, dir:1 }))
+  };
+  // снег для фона
+  G.snow = [];
+  for (let i = 0; i < 90; i++) {
+    G.snow.push({
+      x: Math.random() * W, y: Math.random() * H,
+      r: 1 + Math.random() * 2.5, s: 0.3 + Math.random() * 0.7,
+      layer: Math.random() < 0.5 ? 0 : 1, ph: Math.random() * 10
+    });
+  }
+  updateHUD();
+}
+function updateHUD() {
+  document.getElementById('lvl').textContent = G.levelIndex + 1;
+  document.getElementById('rings').textContent = G.rings + ' / ' + G.ringsTotal;
+  document.getElementById('score').textContent = G.score;
+}
+
+// ===== КЛАВИАТУРА =====
+window.addEventListener('keydown', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') { G.keys.left = true; e.preventDefault(); }
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') { G.keys.right = true; e.preventDefault(); }
+  if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') { G.keys.up = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', e => {
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') G.keys.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') G.keys.right = false;
+  if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') G.keys.up = false;
+});
+
+// ===== СВАЙП / ТАП =====
+let touchActive=false, touchStartX=0, touchStartY=0, touchMoved=false, touchStartTime=0;
+function onPointerDown(e){ touchActive=true; touchStartX=e.clientX; touchStartY=e.clientY; touchMoved=false; touchStartTime=performance.now(); G.touchDir=0; }
+function onPointerMove(e){ if(!touchActive) return; const dx=e.clientX-touchStartX, dy=e.clientY-touchStartY;
+  if(Math.abs(dx)>10||Math.abs(dy)>10) touchMoved=true;
+  if(Math.abs(dx)>10 && Math.abs(dx)>Math.abs(dy)) G.touchDir = dx>0?1:-1; else if(Math.abs(dx)<=10) G.touchDir=0;
+}
+function onPointerUp(e){ if(!touchActive) return; const dt=performance.now()-touchStartTime;
+  if(!touchMoved && dt<300){ G.keys.up=true; setTimeout(()=>{G.keys.up=false;},120); }
+  touchActive=false; G.touchDir=0;
+}
+cv.addEventListener('pointerdown', onPointerDown);
+cv.addEventListener('pointermove', onPointerMove);
+cv.addEventListener('pointerup', onPointerUp);
+cv.addEventListener('pointercancel', onPointerUp);
+cv.addEventListener('pointerleave', onPointerUp);
+
+function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+  return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+}
+
+function update(dt) {
+  if (!G.running || G.win) return;
+  if (G.dead) {
+    G.player.vy += GRAVITY * dt; G.player.y += G.player.vy * dt;
+    G.shake = Math.max(0, G.shake - dt * 60);
+    return;
+  }
+  G.time += dt;
+  const p = G.player, lv = G.level;
+  const sX = curScaleX;
+
+  if (G.banner) { G.banner.t += dt; if (G.banner.t > 2.2) G.banner = null; }
+
+  lv.monsters.forEach(m => {
+    m.x += m.dir * m.speed * dt;
+    if (m.x > m.maxX) { m.x = m.maxX; m.dir = -1; }
+    if (m.x < m.minX) { m.x = m.minX; m.dir = 1; }
+  });
+
+  const left = G.keys.left || G.touchDir < 0;
+  const right = G.keys.right || G.touchDir > 0;
+  const up = G.keys.up;
+
+  if (left) p.vx -= MOVE_ACC * dt;
+  if (right) p.vx += MOVE_ACC * dt;
+  if (!left && !right) p.vx *= FRICTION;
+  p.vx = Math.max(-MOVE_MAX, Math.min(MOVE_MAX, p.vx));
+  if (up && p.onGround) { p.vy = JUMP_V; p.onGround = false; sndJump(); }
+
+  p.vy += GRAVITY * dt;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  p.rot += (p.vx / 300) * dt * 6;
+
+  const worldW = lv.length * sX;
+  if (p.x - p.r < 0) { p.x = p.r; p.vx = 0; }
+  if (p.x + p.r > worldW) { p.x = worldW - p.r; p.vx = 0; }
+
+  p.onGround = false;
+  for (const plat of lv.platforms) {
+    const px = plat.x * sX, py = worldPxY(plat.y), pw = plat.w * sX, ph = plat.h * H / 1000;
+    if (rectsOverlap(p.x - p.r, p.y - p.r, p.r*2, p.r*2, px, py, pw, ph)) {
+      const prevX = p.x - p.vx * dt;
+      const prevY = p.y - p.vy * dt;
+      const wasAbove = (prevY + p.r) <= py + 2;
+      if (wasAbove && p.vy >= 0) { p.y = py - p.r; p.vy = 0; p.onGround = true; }
+      else {
+        if (prevX < px) { p.x = px - p.r; p.vx = 0; }
+        else if (prevX > px + pw) { p.x = px + pw + p.r; p.vx = 0; }
+      }
+    }
+  }
+  for (const sp of lv.spikes) {
+    if (rectsOverlap(p.x - p.r*0.7, p.y - p.r*0.7, p.r*1.4, p.r*1.4, sp.x*sX, worldPxY(sp.y), sp.w*sX, sp.h*H/1000)) { die(); return; }
+  }
+  for (const r of lv.rings) {
+    if (r.taken) continue;
+    const rx = r.x * sX, ry = worldPxY(r.y);
+    if (Math.hypot(p.x - rx, p.y - ry) < p.r + 14) {
+      r.taken = true; G.rings++; G.score += 10; sndRing();
+      spawnParticles(rx - G.cameraX, ry, '#ffd54f'); updateHUD();
+    }
+  }
+  for (const m of lv.monsters) {
+    if (rectsOverlap(p.x - p.r*0.8, p.y - p.r*0.8, p.r*1.6, p.r*1.6, m.x*sX, worldPxY(m.y), m.w*sX, m.h*H/1000)) { die(); return; }
+  }
+  if (p.y - p.r > worldPxY(lv.water)) { die(); return; }
+
+  const f = lv.finish;
+  if (rectsOverlap(p.x - p.r, p.y - p.r, p.r*2, p.r*2, f.x*sX, worldPxY(f.y), f.w*sX, f.h*H/1000)) {
+    if (G.rings >= G.ringsTotal) winLevel();
+  }
+
+  // Камера едет за игроком
+  const targetCam = p.x - W * 0.35;
+  G.cameraX += (targetCam - G.cameraX) * Math.min(1, dt * 6);
+  const maxCam = Math.max(0, lv.length * sX - W);
+  if (G.cameraX < 0) G.cameraX = 0;
+  if (G.cameraX > maxCam) G.cameraX = maxCam;
+
+  G.particles.forEach(pt => { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 600 * dt; pt.life -= dt; });
+  G.particles = G.particles.filter(pt => pt.life > 0);
+  G.shake = Math.max(0, G.shake - dt * 60);
+
+  // снег
+  G.snow.forEach(s => {
+    s.y += (30 + s.s * 50) * dt;
+    s.x += Math.sin(G.time * 2 + s.ph) * 10 * dt - 15 * dt;
+    if (s.y > H) { s.y = -10; s.x = Math.random() * W; }
+    if (s.x < -10) s.x = W + 10;
+  });
+}
+function spawnParticles(x, y, color) {
+  for (let i = 0; i < 14; i++)
+    G.particles.push({ x, y, vx:(Math.random()-0.5)*400, vy:-Math.random()*300-100, life:0.6+Math.random()*0.4, color });
+}
+function die() {
+  if (G.dead) return;
+  G.dead = true; sndDeath(); G.shake = 20;
+  G.banner = { text: 'Ой! Попробуй ещё', t: 0 };
+  setTimeout(() => { if (G.running) loadLevel(G.levelIndex); }, 1200);
+}
+function winLevel() {
+  G.win = true; G.score += 50; updateHUD();
+  const last = G.levelIndex >= G.levels.length - 1;
+  G.banner = { text: last ? '🏆 Победа! Все 10 уровней!' : '✅ Уровень пройден!', t: 0, big: true };
+  if (last) sndFinalWin(); else sndWin();
+  setTimeout(() => {
+    if (!last) { loadLevel(G.levelIndex + 1); G.win = false; }
+    else showFinal();
+  }, 1600);
+}
+function showFinal() {
+  G.running = false;
+  const overlay = document.getElementById('overlay');
+  overlay.querySelector('h1').innerHTML = '🏆 Победа!';
+  overlay.querySelector('p').innerHTML =
+    `Ты прошёл все 10 уровней!<br>Итоговый счёт: <b>${G.score}</b><br>Кирсанов доволен 🎅`;
+  document.getElementById('startBtn').textContent = 'ИГРАТЬ СНОВА';
+  overlay.classList.remove('hidden');
+  if (music) music.pause();
+}
+
+// ===== ФОН (зимний лес, параллакс) =====
+function drawBackground() {
+  // Небо: холодный градиент
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0a1730');
+  sky.addColorStop(0.5, '#1b3560');
+  sky.addColorStop(1, '#355a8a');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  // Луна
+  const moonX = W * 0.82 - G.cameraX * 0.03;
+  const moonY = H * 0.14;
+  const moonR = Math.min(W, H) * 0.06;
+  const mg = ctx.createRadialGradient(moonX, moonY, moonR * 0.2, moonX, moonY, moonR * 2);
+  mg.addColorStop(0, 'rgba(255,250,220,0.55)');
+  mg.addColorStop(1, 'rgba(255,250,220,0)');
+  ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(moonX, moonY, moonR * 2, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff8dc'; ctx.beginPath(); ctx.arc(moonX, moonY, moonR, 0, Math.PI*2); ctx.fill();
+
+  // Дальние горы (параллакс 0.15)
+  ctx.save();
+  ctx.translate(-G.cameraX * 0.15, 0);
+  ctx.fillStyle = 'rgba(40,70,110,0.55)';
+  for (let i = -1; i < 12; i++) {
+    const bx = i * W * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(bx, H * 0.72);
+    ctx.lineTo(bx + W * 0.22, H * 0.42);
+    ctx.lineTo(bx + W * 0.45, H * 0.72);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+
+  // Ели на среднем плане (параллакс 0.4)
+  ctx.save();
+  ctx.translate(-G.cameraX * 0.4, 0);
+  for (let i = -1; i < 16; i++) {
+    const bx = i * W * 0.22 + (i % 2) * W * 0.08;
+    const bh = H * (0.28 + (i % 3) * 0.04);
+    drawFir(bx, H * 0.82, W * 0.07, bh, '#123a2a');
+    // снег на ветках
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let k = 0; k < 3; k++) {
+      const ty = H * 0.82 - bh * (0.25 + k * 0.25);
+      ctx.beginPath();
+      ctx.ellipse(bx, ty, W * 0.05 - k * 4, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // Ближние ели (параллакс 0.7)
+  ctx.save();
+  ctx.translate(-G.cameraX * 0.7, 0);
+  for (let i = -1; i < 22; i++) {
+    const bx = i * W * 0.16 + (i % 3) * W * 0.05;
+    const bh = H * (0.38 + (i % 3) * 0.06);
+    drawFir(bx, H * 0.92, W * 0.09, bh, '#0b2a1d');
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let k = 0; k < 3; k++) {
+      const ty = H * 0.92 - bh * (0.25 + k * 0.25);
+      ctx.beginPath();
+      ctx.ellipse(bx, ty, W * 0.065 - k * 5, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // Сугробы внизу
+  ctx.fillStyle = '#e8f4ff';
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  for (let i = 0; i <= 10; i++) {
+    const x = i * W / 10;
+    const y = H * 0.92 + Math.sin(i * 1.3 + G.cameraX * 0.002) * H * 0.02;
+    ctx.lineTo(x, y);
+  }
+  ctx.lineTo(W, H);
+  ctx.closePath(); ctx.fill();
+
+  // Снег (падающий, 2 слоя)
+  G.snow.forEach(s => {
+    const drift = s.layer === 0 ? -G.cameraX * 0.1 : -G.cameraX * 0.25;
+    const x = ((s.x + drift) % (W + 20) + (W + 20)) % (W + 20) - 10;
+    ctx.fillStyle = s.layer === 0 ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.85)';
+    ctx.beginPath(); ctx.arc(x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+  });
+}
+
+function drawFir(x, baseY, halfW, height, color) {
+  ctx.fillStyle = color;
+  // три яруса
+  for (let k = 0; k < 3; k++) {
+    const topY = baseY - height * (1 - k * 0.28);
+    const botY = baseY - height * (0.65 - k * 0.28);
+    const w = halfW * (0.5 + k * 0.25);
+    ctx.beginPath();
+    ctx.moveTo(x, topY);
+    ctx.lineTo(x + w, botY);
+    ctx.lineTo(x - w, botY);
+    ctx.closePath(); ctx.fill();
+  }
+  // ствол
+  ctx.fillStyle = '#3e2a1a';
+  ctx.fillRect(x - halfW * 0.08, baseY - height * 0.15, halfW * 0.16, height * 0.2);
+}
+
+// ===== УРОВЕНЬ =====
+function drawLevel() {
+  const lv = G.level; if (!lv) return;
+  const sX = curScaleX;
+
+  ctx.save();
+  ctx.translate(-G.cameraX, 0);
+
+  // Вода
+  const wy = worldPxY(lv.water);
+  const wg = ctx.createLinearGradient(0, wy, 0, H);
+  wg.addColorStop(0, 'rgba(100,181,246,0.55)');
+  wg.addColorStop(1, 'rgba(30,90,160,0.9)');
+  ctx.fillStyle = wg;
+  ctx.fillRect(G.cameraX - 10, wy, W + 20, H - wy);
+
+  // Платформы (снежные глыбы)
+  for (const plat of lv.platforms) {
+    const px = plat.x * sX, py = worldPxY(plat.y), pw = plat.w * sX, ph = plat.h * H / 1000;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.beginPath(); ctx.roundRect(px, py + 5, pw, ph, 8); ctx.fill();
+    const g = ctx.createLinearGradient(0, py, 0, py + ph);
+    g.addColorStop(0, '#bfe3ff');
+    g.addColorStop(0.3, '#7fb8e8');
+    g.addColorStop(1, '#3d6f9e');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 8); ctx.fill();
+    // снежная шапка
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.roundRect(px + 4, py - 3, pw - 8, 9, 5); ctx.fill();
+  }
+
+  // Шипы
+  for (const sp of lv.spikes) {
+    const spx = sp.x * sX, spy = worldPxY(sp.y), spw = sp.w * sX, sph = sp.h * H / 1000;
+    ctx.fillStyle = '#e53935';
+    const n = 5, step = spw / n;
+    for (let i = 0; i < n; i++) {
+      ctx.beginPath();
+      ctx.moveTo(spx + i * step, spy + sph);
+      ctx.lineTo(spx + i * step + step / 2, spy);
+      ctx.lineTo(spx + (i + 1) * step, spy + sph);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#b71c1c'; ctx.fillRect(spx, spy + sph - 4, spw, 4);
+  }
+
+  // Кольца
+  for (const r of lv.rings) {
+    if (r.taken) continue;
+    const rx = r.x * sX, ry = worldPxY(r.y);
+    ctx.save(); ctx.translate(rx, ry); ctx.rotate(G.time * 2);
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 6;
+    ctx.shadowColor = '#ffd54f'; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Монстры
+  for (const m of lv.monsters) {
+    const mx = m.x * sX, my = worldPxY(m.y), mw = m.w * sX, mh = m.h * H / 1000;
+    ctx.save(); ctx.translate(mx, my);
+    const g = ctx.createLinearGradient(0, 0, 0, mh);
+    g.addColorStop(0, '#ff4081'); g.addColorStop(1, '#c2185b');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(0, 0, mw, mh, 8); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(mw * 0.3, mh * 0.4, mw * 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mw * 0.7, mh * 0.4, mw * 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#000';
+    const es = m.dir * mw * 0.04;
+    ctx.beginPath(); ctx.arc(mw * 0.3 + es, mh * 0.4, mw * 0.06, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(mw * 0.7 + es, mh * 0.4, mw * 0.06, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(mw * 0.5, mh * 0.78, mw * 0.16, 0.1, Math.PI - 0.1); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Финиш
+  const f = lv.finish;
+  const fx = f.x * sX, fy = worldPxY(f.y), fw = f.w * sX, fh = f.h * H / 1000;
+  ctx.fillStyle = '#fff'; ctx.fillRect(fx + fw/2 - 2, fy, 4, fh);
+  ctx.fillStyle = G.rings >= G.ringsTotal ? '#4caf50' : '#9e9e9e';
+  ctx.beginPath();
+  ctx.moveTo(fx + fw/2, fy);
+  ctx.lineTo(fx + fw/2 + fw*0.7, fy + fh*0.2);
+  ctx.lineTo(fx + fw/2, fy + fh*0.4);
+  ctx.closePath(); ctx.fill();
+
+  if (G.rings < G.ringsTotal) {
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.font = '13px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('Собери все кольца!', fx + fw/2, fy - 10);
+  }
+
+  // Частицы
+  for (const pt of G.particles) {
+    ctx.globalAlpha = Math.max(0, pt.life);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x + G.cameraX, pt.y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+function drawPlayer() {
+  const p = G.player;
+  const sxScreen = p.x - G.cameraX;
+  ctx.save();
+  ctx.translate(sxScreen, p.y);
+  ctx.rotate(p.rot);
+
+  ctx.shadowColor = 'rgba(0,0,0,0.5)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+
+  if (heroImg && heroImg.complete && heroImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.clip();
+    const size = p.r * 2;
+    const ir = heroImg.naturalWidth / heroImg.naturalHeight;
+    let dw = size, dh = size, dx = -p.r, dy = -p.r;
+    if (ir > 1) { dw = size * ir; dx = -dw / 2; }
+    else { dh = size / ir; dy = -dh / 2; }
+    ctx.drawImage(heroImg, dx, dy, dw, dh);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#ffcc80';
+    ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBanner() {
+  if (!G.banner) return;
+  const b = G.banner;
+  const alpha = b.t < 0.3 ? b.t / 0.3 : (b.t > 1.8 ? (2.2 - b.t) / 0.4 : 1);
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  const fontSize = b.big ? Math.min(W * 0.07, 34) : Math.min(W * 0.05, 22);
+  ctx.font = `900 ${fontSize}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 14;
+  ctx.fillStyle = b.big ? '#ffd54f' : '#fff';
+  ctx.fillText(b.text, W / 2, H * 0.18);
+  ctx.restore();
+}
+
+let last = 0;
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000 || 0);
+  last = ts;
+
+  update(dt);
+
+  ctx.save();
+  if (G.shake > 0) {
+    const s = G.shake * 0.6;
+    ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+  }
+  drawBackground();
+  drawLevel();
+  drawPlayer();
+  ctx.restore();
+
+  drawBanner();
+
+  if (G.dead) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, W, H); }
+  if (G.win) { ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(0, 0, W, H); }
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+const overlay = document.getElementById('overlay');
+document.getElementById('startBtn').addEventListener('click', () => {
+  overlay.classList.add('hidden');
+  ensureAudio();
+  loadLevel(0);
+  G.running = true;
+  try { music.currentTime = 0; music.play().catch(() => {}); } catch(e) {}
+});
+</script>
+</body>
+</html>
