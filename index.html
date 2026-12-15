@@ -44,7 +44,6 @@
   }
   #heroHidden { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
 
-  /* КНОПКИ ДЛЯ ТЕЛЕФОНА — показываем всегда на узких экранах */
   #touchControls {
     position:absolute; inset:0; z-index:6; pointer-events:none;
     display:block;
@@ -167,7 +166,7 @@ function sndJump()  { playFile(jumpAudio, () => beep(520, 0.12, 'triangle', 0.12
 function sndRing()  { playFile(ringAudio, () => { beep(880, 0.12, 'sine', 0.14); beep(1200, 0.1, 'sine', 0.12, 0.08); }); }
 function sndDeath() { playFile(dieAudio,  () => { beep(180, 0.4, 'sawtooth', 0.16); beep(110, 0.5, 'sawtooth', 0.12, 0.15); }); }
 function sndWin()   { playFile(winAudio,  () => { [523,659,784,1046,1318].forEach((f,i)=>beep(f,0.18,'triangle',0.15,i*0.11)); beep(1568,0.4,'sine',0.12,0.6); }); }
-function sndFinalWin() { [523,659,784,1046,1318,1568,2093].forEach((f,i)=>beep(f,0.2,'triangle',0.16,i*0.12)); beep(261,0.6,'sine',0.12,0.9); beep(392,0.6,'sine',0.12,0.9); }
+function sndFinalWin() { [523,659,784,1046,1318,1568,2093,2637].forEach((f,i)=>beep(f,0.22,'triangle',0.16,i*0.12)); beep(261,0.8,'sine',0.12,1.0); beep(392,0.8,'sine',0.12,1.0); beep(523,0.8,'sine',0.12,1.0); }
 
 // ===== УРОВНИ =====
 function makeLevels() {
@@ -225,11 +224,32 @@ function makeLevels() {
       monsters:[{type:'burger',x:800,y:750,w:60,h:42,minX:700,maxX:930,speed:190},{type:'cola',x:1150,y:660,w:60,h:42,minX:1050,maxX:1280,speed:200},{type:'shawarma',x:1500,y:570,w:60,h:42,minX:1400,maxX:1630,speed:210},{type:'burger',x:1850,y:480,w:60,h:42,minX:1750,maxX:1980,speed:220}],
       finish:{x:2480,y:390,w:40,h:80}, water:980 },
 
+    // === ИСПРАВЛЕН 9 УРОВЕНЬ ===
     { name:"Лабиринт", length:2800,
-      platforms:[{x:0,y:820,w:400,h:40},{x:500,y:820,w:300,h:40},{x:500,y:680,w:300,h:140},{x:900,y:700,w:400,h:40},{x:1400,y:700,w:200,h:200},{x:900,y:520,w:400,h:40},{x:1700,y:520,w:500,h:40},{x:2300,y:620,w:500,h:40}],
-      rings:[{x:200,y:780},{x:650,y:780},{x:1050,y:660},{x:1650,y:480},{x:1900,y:480},{x:2500,y:580},{x:2720,y:580}],
-      spikes:[{x:600,y:780,w:40,h:40},{x:1000,y:660,w:40,h:40},{x:2400,y:580,w:40,h:40}],
-      monsters:[{type:'cola',x:700,y:780,w:60,h:42,minX:520,maxX:880,speed:190},{type:'burger',x:1100,y:660,w:60,h:42,minX:920,maxX:1280,speed:200},{type:'shawarma',x:1850,y:480,w:60,h:42,minX:1720,maxX:2180,speed:220}],
+      platforms:[
+        {x:0,y:820,w:400,h:40},
+        {x:500,y:820,w:300,h:40},
+        {x:500,y:680,w:200,h:40},
+        {x:900,y:700,w:400,h:40},
+        {x:1400,y:700,w:200,h:60},
+        {x:900,y:540,w:400,h:40},
+        {x:1700,y:540,w:500,h:40},
+        {x:2300,y:620,w:500,h:40}
+      ],
+      rings:[
+        {x:200,y:780},{x:650,y:780},
+        {x:1050,y:500},
+        {x:1650,y:500},{x:1900,y:500},
+        {x:2500,y:580},{x:2720,y:580}
+      ],
+      spikes:[
+        {x:600,y:780,w:40,h:40},{x:1000,y:660,w:40,h:40},{x:2400,y:580,w:40,h:40}
+      ],
+      monsters:[
+        {type:'cola',x:700,y:780,w:60,h:42,minX:520,maxX:880,speed:190},
+        {type:'burger',x:1100,y:660,w:60,h:42,minX:920,maxX:1280,speed:200},
+        {type:'shawarma',x:1850,y:500,w:60,h:42,minX:1720,maxX:2180,speed:220}
+      ],
       finish:{x:2720,y:580,w:40,h:80}, water:980 },
 
     { name:"Финал", length:3000,
@@ -250,7 +270,8 @@ const G = {
   keys:{ left:false, right:false, up:false },
   touchJump: false,
   particles:[], shake:0, banner:null, cameraX:0,
-  snow: [], levelCompleteInfo: null
+  snow: [], levelCompleteInfo: null,
+  finalMode: false, finalTime: 0
 };
 
 const GRAVITY = 1900, MOVE_ACC = 2600, MOVE_MAX = 520, JUMP_V = -880, DOUBLE_JUMP_V = -760, FRICTION = 0.86;
@@ -264,7 +285,7 @@ function loadLevel(idx) {
   G.levelIndex = idx;
   const lv = G.levels[idx];
   G.rings = 0; G.ringsTotal = lv.rings.length;
-  G.time = 0; G.dead = false; G.win = false;
+  G.time = 0; G.dead = false; G.win = false; G.finalMode = false;
   G.particles = []; G.shake = 0; G.cameraX = 0;
   G.levelCompleteInfo = null;
   G.banner = { text: 'УРОВЕНЬ ' + (idx+1) + ' — ' + lv.name.toUpperCase(), t: 0, big: true };
@@ -343,6 +364,7 @@ function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
 }
 
 function update(dt) {
+  if (G.finalMode) { G.finalTime += dt; return; }
   if (!G.running || G.win) return;
   if (G.dead) {
     G.player.vy += GRAVITY * dt; G.player.y += G.player.vy * dt;
@@ -466,13 +488,22 @@ function winLevel() {
 }
 function showFinal() {
   G.running = false;
+  G.win = false;
+  G.finalMode = true;
+  G.finalTime = 0;
+  G.levelCompleteInfo = null;
+  if (music) music.pause();
+  // Кнопка возврата в оверлее
   const overlay = document.getElementById('overlay');
   overlay.querySelector('h1').innerHTML = '🏆 Победа!';
   overlay.querySelector('p').innerHTML =
-    `Ты прошёл все 10 уровней!<br>Итоговый счёт: <b>${G.score}</b><br>Кирсанов доволен 🎅`;
+    `Ты прошёл все 10 уровней!<br>Итоговый счёт: <b>${G.score}</b>`;
   document.getElementById('startBtn').textContent = 'ИГРАТЬ СНОВА';
-  overlay.classList.remove('hidden');
-  if (music) music.pause();
+  // Не показываем overlay сразу — сначала финальный экран на канвасе
+  setTimeout(() => {
+    G.finalMode = false;
+    overlay.classList.remove('hidden');
+  }, 6000);
 }
 
 // ===== ФОН =====
@@ -835,6 +866,100 @@ function drawStar(x, y, size, filled) {
   ctx.restore();
 }
 
+// ===== ФИНАЛЬНЫЙ ЭКРАН: ОГРОМНАЯ ГОЛОВА + НАДПИСЬ =====
+function drawFinalScreen() {
+  if (!G.finalMode) return;
+  const t = G.finalTime;
+
+  // Фон — праздничный градиент
+  const bg = ctx.createRadialGradient(W/2, H/2, 40, W/2, H/2, Math.max(W, H));
+  bg.addColorStop(0, '#3a1a1a');
+  bg.addColorStop(0.5, '#1a0a1a');
+  bg.addColorStop(1, '#0a0510');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Звёзды-конфетти
+  for (let i = 0; i < 40; i++) {
+    const a = i * 0.7 + t;
+    const rx = W/2 + Math.cos(a) * W * (0.3 + (i%3)*0.15);
+    const ry = H/2 + Math.sin(a) * H * (0.25 + (i%4)*0.1);
+    ctx.fillStyle = ['#ffd54f','#ff5252','#4fc3f7','#81c784'][i%4];
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath(); ctx.arc(rx, ry, 3 + (i%3), 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Огромная голова по центру, вращается и пульсирует
+  const baseSize = Math.min(W, H) * 0.42;
+  const pulse = 1 + Math.sin(t * 4) * 0.05;
+  const size = baseSize * pulse;
+  const cx = W/2, cy = H*0.42;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(t * 1.4);
+
+  // Свечение вокруг головы
+  ctx.shadowColor = '#ffd54f';
+  ctx.shadowBlur = 40;
+
+  if (heroImg && heroImg.complete && heroImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, size/2, 0, Math.PI*2); ctx.clip();
+    const ir = heroImg.naturalWidth / heroImg.naturalHeight;
+    let dw = size, dh = size, dx = -size/2, dy = -size/2;
+    if (ir > 1) { dw = size * ir; dx = -dw/2; }
+    else { dh = size / ir; dy = -dh/2; }
+    ctx.drawImage(heroImg, dx, dy, dw, dh);
+    ctx.restore();
+    ctx.strokeStyle = '#ffd54f';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(0, 0, size/2, 0, Math.PI*2); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#ffcc80';
+    ctx.beginPath(); ctx.arc(0, 0, size/2, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(0, 0, size/2, 0, Math.PI*2); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Надпись «НУ ТЫ ПРОШЁЛ ПО КРАСОТЕ!»
+  const textY = H * 0.85;
+  const fontSize = Math.min(W * 0.085, H * 0.07, 44);
+  ctx.save();
+  ctx.translate(W/2, textY);
+  const wobble = Math.sin(t * 5) * 0.03;
+  ctx.rotate(wobble);
+  ctx.font = `900 ${fontSize}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 18;
+  // Обводка
+  ctx.strokeStyle = '#e53935';
+  ctx.lineWidth = fontSize * 0.14;
+  ctx.lineJoin = 'round';
+  ctx.strokeText('НУ ТЫ ПРОШЁЛ', 0, -fontSize*0.62);
+  ctx.strokeText('ПО КРАСОТЕ!', 0, fontSize*0.62);
+  // Заливка
+  const grad = ctx.createLinearGradient(0, -fontSize, 0, fontSize);
+  grad.addColorStop(0, '#fff59d');
+  grad.addColorStop(0.5, '#ffd54f');
+  grad.addColorStop(1, '#ffb300');
+  ctx.fillStyle = grad;
+  ctx.fillText('НУ ТЫ ПРОШЁЛ', 0, -fontSize*0.62);
+  ctx.fillText('ПО КРАСОТЕ!', 0, fontSize*0.62);
+  ctx.restore();
+
+  // Подпись со счётом
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 ${Math.min(W*0.045, 20)}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
+  ctx.fillText(`🏆 Счёт: ${G.score}`, W/2, H * 0.94);
+}
+
 let last = 0;
 function loop(ts) {
   const dt = Math.min(0.05, (ts - last) / 1000 || 0);
@@ -842,20 +967,24 @@ function loop(ts) {
 
   update(dt);
 
-  ctx.save();
-  if (G.shake > 0) {
-    const s = G.shake * 0.6;
-    ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+  if (G.finalMode) {
+    drawFinalScreen();
+  } else {
+    ctx.save();
+    if (G.shake > 0) {
+      const s = G.shake * 0.6;
+      ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
+    }
+    drawBackground();
+    drawLevel();
+    drawPlayer();
+    ctx.restore();
+
+    drawBanner();
+    drawLevelComplete();
+
+    if (G.dead) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, W, H); }
   }
-  drawBackground();
-  drawLevel();
-  drawPlayer();
-  ctx.restore();
-
-  drawBanner();
-  drawLevelComplete();
-
-  if (G.dead) { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, W, H); }
 
   requestAnimationFrame(loop);
 }
@@ -865,6 +994,8 @@ const overlay = document.getElementById('overlay');
 document.getElementById('startBtn').addEventListener('click', () => {
   overlay.classList.add('hidden');
   ensureAudio();
+  G.finalMode = false;
+  G.finalTime = 0;
   loadLevel(0);
   G.running = true;
   try { music.currentTime = 0; music.play().catch(() => {}); } catch(e) {}
