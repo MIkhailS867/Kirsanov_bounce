@@ -44,30 +44,32 @@
   }
   #heroHidden { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
 
-  /* КНОПКИ ДЛЯ ТЕЛЕФОНА */
+  /* КНОПКИ ДЛЯ ТЕЛЕФОНА — показываем всегда на узких экранах */
   #touchControls {
     position:absolute; inset:0; z-index:6; pointer-events:none;
-    display:none;
+    display:block;
   }
-  #touchControls.show { display:block; }
   .btn {
-    position:absolute; bottom:calc(20px + env(safe-area-inset-bottom));
-    width:76px; height:76px; border-radius:50%;
-    background:rgba(255,255,255,0.18);
-    border:2px solid rgba(255,255,255,0.55);
-    color:#fff; font-size:32px; font-weight:900;
+    position:absolute; bottom:calc(24px + env(safe-area-inset-bottom));
+    width:84px; height:84px; border-radius:50%;
+    background:rgba(255,255,255,0.22);
+    border:2px solid rgba(255,255,255,0.65);
+    color:#fff; font-size:36px; font-weight:900;
     display:flex; align-items:center; justify-content:center;
-    pointer-events:auto; user-select:none;
+    pointer-events:auto; user-select:none; -webkit-tap-highlight-color:transparent;
     backdrop-filter: blur(4px);
     transition: transform 0.06s, background 0.12s;
   }
-  .btn:active, .btn.pressed { background:rgba(255,255,255,0.4); transform:scale(0.93); }
+  .btn:active, .btn.pressed { background:rgba(255,255,255,0.45); transform:scale(0.92); }
   #btnLeft  { left:18px; }
-  #btnRight { left:104px; }
+  #btnRight { left:116px; }
   #btnJump  {
-    right:18px; width:92px; height:92px; font-size:38px;
-    background:rgba(229,57,53,0.55);
-    border-color:rgba(255,255,255,0.85);
+    right:18px; width:100px; height:100px; font-size:42px;
+    background:rgba(229,57,53,0.6);
+    border-color:rgba(255,255,255,0.9);
+  }
+  @media (min-width: 1025px) {
+    #touchControls { display:none; }
   }
 </style>
 </head>
@@ -155,7 +157,6 @@ function playFile(audio, fallback) {
   }
   fallback && fallback();
 }
-// Музыка громкая, эффекты тихие
 const jumpAudio = new Audio(JUMP_SOUND); jumpAudio._ok = true; jumpAudio.volume = 0.18; jumpAudio.onerror = () => jumpAudio._ok = false;
 const ringAudio = new Audio(RING_SOUND); ringAudio._ok = true; ringAudio.volume = 0.22; ringAudio.onerror = () => ringAudio._ok = false;
 const dieAudio  = new Audio(DIE_SOUND);  dieAudio._ok = true;  dieAudio.volume = 0.25; dieAudio.onerror  = () => dieAudio._ok = false;
@@ -247,7 +248,7 @@ const G = {
   rings:0, ringsTotal:0, score:0, time:0,
   player:{ x:100, y:700, vx:0, vy:0, r:34, onGround:false, rot:0, jumpsLeft:2 },
   keys:{ left:false, right:false, up:false },
-  touchDir: 0, touchJump: false,
+  touchJump: false,
   particles:[], shake:0, banner:null, cameraX:0,
   snow: [], levelCompleteInfo: null
 };
@@ -308,15 +309,6 @@ window.addEventListener('keyup', e => {
 });
 
 // ===== ВИРТУАЛЬНЫЕ КНОПКИ =====
-function isTouchDevice() {
-  return ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 900;
-}
-const touchControls = document.getElementById('touchControls');
-if (isTouchDevice()) {
-  touchControls.classList.add('show');
-  document.getElementById('hint').style.display = 'none';
-}
-
 function holdBtn(el, onDown, onUp) {
   const down = e => { e.preventDefault(); el.classList.add('pressed'); onDown(); };
   const up = e => { e.preventDefault(); el.classList.remove('pressed'); onUp(); };
@@ -369,15 +361,14 @@ function update(dt) {
     if (m.x < m.minX) { m.x = m.minX; m.dir = 1; }
   });
 
-  const left = G.keys.left || G.touchDir < 0;
-  const right = G.keys.right || G.touchDir > 0;
+  const left = G.keys.left;
+  const right = G.keys.right;
 
   if (left) p.vx -= MOVE_ACC * dt;
   if (right) p.vx += MOVE_ACC * dt;
   if (!left && !right) p.vx *= FRICTION;
   p.vx = Math.max(-MOVE_MAX, Math.min(MOVE_MAX, p.vx));
 
-  // Прыжок: клавиатура (по нажатию) или кнопка на экране
   if (G.keys.up) { doJump(); G.keys.up = false; }
   if (G.touchJump) { doJump(); G.touchJump = false; }
 
@@ -481,7 +472,6 @@ function showFinal() {
     `Ты прошёл все 10 уровней!<br>Итоговый счёт: <b>${G.score}</b><br>Кирсанов доволен 🎅`;
   document.getElementById('startBtn').textContent = 'ИГРАТЬ СНОВА';
   overlay.classList.remove('hidden');
-  touchControls.classList.remove('show');
   if (music) music.pause();
 }
 
@@ -571,7 +561,7 @@ function drawFir(x, baseY, halfW, height, color) {
   ctx.fillRect(x - halfW * 0.08, baseY - height * 0.15, halfW * 0.16, height * 0.2);
 }
 
-// ===== МОНСТРЫ-ЕДА С РУКАМИ =====
+// ===== МОНСТРЫ-ЕДА =====
 function drawMonster(m) {
   const sX = curScaleX;
   const mx = m.x * sX, my = worldPxY(m.y), mw = m.w * sX, mh = m.h * H / 1000;
@@ -877,7 +867,6 @@ document.getElementById('startBtn').addEventListener('click', () => {
   ensureAudio();
   loadLevel(0);
   G.running = true;
-  if (isTouchDevice()) touchControls.classList.add('show');
   try { music.currentTime = 0; music.play().catch(() => {}); } catch(e) {}
 });
 </script>
