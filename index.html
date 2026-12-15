@@ -43,6 +43,32 @@
     font-size:12px; pointer-events:none; z-index:5;
   }
   #heroHidden { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
+
+  /* КНОПКИ ДЛЯ ТЕЛЕФОНА */
+  #touchControls {
+    position:absolute; inset:0; z-index:6; pointer-events:none;
+    display:none;
+  }
+  #touchControls.show { display:block; }
+  .btn {
+    position:absolute; bottom:calc(20px + env(safe-area-inset-bottom));
+    width:76px; height:76px; border-radius:50%;
+    background:rgba(255,255,255,0.18);
+    border:2px solid rgba(255,255,255,0.55);
+    color:#fff; font-size:32px; font-weight:900;
+    display:flex; align-items:center; justify-content:center;
+    pointer-events:auto; user-select:none;
+    backdrop-filter: blur(4px);
+    transition: transform 0.06s, background 0.12s;
+  }
+  .btn:active, .btn.pressed { background:rgba(255,255,255,0.4); transform:scale(0.93); }
+  #btnLeft  { left:18px; }
+  #btnRight { left:104px; }
+  #btnJump  {
+    right:18px; width:92px; height:92px; font-size:38px;
+    background:rgba(229,57,53,0.55);
+    border-color:rgba(255,255,255,0.85);
+  }
 </style>
 </head>
 <body>
@@ -55,10 +81,15 @@
     <div>⏱ <span id="timer">0.0</span></div>
     <div>🏆 <span id="score">0</span></div>
   </div>
+  <div id="touchControls">
+    <div class="btn" id="btnLeft">◀</div>
+    <div class="btn" id="btnRight">▶</div>
+    <div class="btn" id="btnJump">⬆</div>
+  </div>
   <div id="overlay">
     <h1>🎅 Кирсанов-Боунс</h1>
     <p>Компьютер: <b>← →</b> — бег, <b>↑ / Пробел</b> — прыжок (двойной!).<br>
-       Телефон: веди пальцем влево-вправо, тап — прыжок.<br>
+       Телефон: кнопки <b>◀ ▶ ⬆</b> внизу экрана.<br>
        Собирай кольца 💍, избегай шипов ⚠️, воды 💧 и злых вкусняшек 👾. 10 уровней!</p>
     <button id="startBtn">ИГРАТЬ</button>
   </div>
@@ -113,7 +144,7 @@ function beep(freq, dur, type, vol, delay) {
   o.type = type || 'sine';
   o.frequency.setValueAtTime(freq, t);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(audioCtx.destination);
   o.start(t); o.stop(t + dur + 0.02);
@@ -124,17 +155,18 @@ function playFile(audio, fallback) {
   }
   fallback && fallback();
 }
-const jumpAudio = new Audio(JUMP_SOUND); jumpAudio._ok = true; jumpAudio.volume = 0.35; jumpAudio.onerror = () => jumpAudio._ok = false;
-const ringAudio = new Audio(RING_SOUND); ringAudio._ok = true; ringAudio.volume = 0.45; ringAudio.onerror = () => ringAudio._ok = false;
-const dieAudio  = new Audio(DIE_SOUND);  dieAudio._ok = true;  dieAudio.volume = 0.5;  dieAudio.onerror  = () => dieAudio._ok = false;
-const winAudio  = new Audio(WIN_SOUND);  winAudio._ok = true;  winAudio.volume = 0.5;  winAudio.onerror  = () => winAudio._ok = false;
-const music = new Audio(MUSIC_FILE); music.loop = true; music.volume = 0.85;
+// Музыка громкая, эффекты тихие
+const jumpAudio = new Audio(JUMP_SOUND); jumpAudio._ok = true; jumpAudio.volume = 0.18; jumpAudio.onerror = () => jumpAudio._ok = false;
+const ringAudio = new Audio(RING_SOUND); ringAudio._ok = true; ringAudio.volume = 0.22; ringAudio.onerror = () => ringAudio._ok = false;
+const dieAudio  = new Audio(DIE_SOUND);  dieAudio._ok = true;  dieAudio.volume = 0.25; dieAudio.onerror  = () => dieAudio._ok = false;
+const winAudio  = new Audio(WIN_SOUND);  winAudio._ok = true;  winAudio.volume = 0.28; winAudio.onerror  = () => winAudio._ok = false;
+const music = new Audio(MUSIC_FILE); music.loop = true; music.volume = 1.0;
 
-function sndJump()  { playFile(jumpAudio, () => beep(520, 0.12, 'triangle', 0.2)); }
-function sndRing()  { playFile(ringAudio, () => { beep(880, 0.12, 'sine', 0.22); beep(1200, 0.1, 'sine', 0.18, 0.08); }); }
-function sndDeath() { playFile(dieAudio,  () => { beep(180, 0.4, 'sawtooth', 0.25); beep(110, 0.5, 'sawtooth', 0.2, 0.15); }); }
-function sndWin()   { playFile(winAudio,  () => { [523,659,784,1046,1318].forEach((f,i)=>beep(f,0.18,'triangle',0.24,i*0.11)); beep(1568,0.4,'sine',0.2,0.6); }); }
-function sndFinalWin() { [523,659,784,1046,1318,1568,2093].forEach((f,i)=>beep(f,0.2,'triangle',0.25,i*0.12)); beep(261,0.6,'sine',0.2,0.9); beep(392,0.6,'sine',0.18,0.9); }
+function sndJump()  { playFile(jumpAudio, () => beep(520, 0.12, 'triangle', 0.12)); }
+function sndRing()  { playFile(ringAudio, () => { beep(880, 0.12, 'sine', 0.14); beep(1200, 0.1, 'sine', 0.12, 0.08); }); }
+function sndDeath() { playFile(dieAudio,  () => { beep(180, 0.4, 'sawtooth', 0.16); beep(110, 0.5, 'sawtooth', 0.12, 0.15); }); }
+function sndWin()   { playFile(winAudio,  () => { [523,659,784,1046,1318].forEach((f,i)=>beep(f,0.18,'triangle',0.15,i*0.11)); beep(1568,0.4,'sine',0.12,0.6); }); }
+function sndFinalWin() { [523,659,784,1046,1318,1568,2093].forEach((f,i)=>beep(f,0.2,'triangle',0.16,i*0.12)); beep(261,0.6,'sine',0.12,0.9); beep(392,0.6,'sine',0.12,0.9); }
 
 // ===== УРОВНИ =====
 function makeLevels() {
@@ -215,7 +247,7 @@ const G = {
   rings:0, ringsTotal:0, score:0, time:0,
   player:{ x:100, y:700, vx:0, vy:0, r:34, onGround:false, rot:0, jumpsLeft:2 },
   keys:{ left:false, right:false, up:false },
-  touchDir: 0,
+  touchDir: 0, touchJump: false,
   particles:[], shake:0, banner:null, cameraX:0,
   snow: [], levelCompleteInfo: null
 };
@@ -275,22 +307,33 @@ window.addEventListener('keyup', e => {
   if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') G.keys.up = false;
 });
 
-// ===== СВАЙП / ТАП =====
-let touchActive=false, touchStartX=0, touchStartY=0, touchMoved=false, touchStartTime=0;
-function onPointerDown(e){ touchActive=true; touchStartX=e.clientX; touchStartY=e.clientY; touchMoved=false; touchStartTime=performance.now(); G.touchDir=0; }
-function onPointerMove(e){ if(!touchActive) return; const dx=e.clientX-touchStartX, dy=e.clientY-touchStartY;
-  if(Math.abs(dx)>10||Math.abs(dy)>10) touchMoved=true;
-  if(Math.abs(dx)>10 && Math.abs(dx)>Math.abs(dy)) G.touchDir = dx>0?1:-1; else if(Math.abs(dx)<=10) G.touchDir=0;
+// ===== ВИРТУАЛЬНЫЕ КНОПКИ =====
+function isTouchDevice() {
+  return ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 900;
 }
-function onPointerUp(e){ if(!touchActive) return; const dt=performance.now()-touchStartTime;
-  if(!touchMoved && dt<300){ doJump(); }
-  touchActive=false; G.touchDir=0;
+const touchControls = document.getElementById('touchControls');
+if (isTouchDevice()) {
+  touchControls.classList.add('show');
+  document.getElementById('hint').style.display = 'none';
 }
-cv.addEventListener('pointerdown', onPointerDown);
-cv.addEventListener('pointermove', onPointerMove);
-cv.addEventListener('pointerup', onPointerUp);
-cv.addEventListener('pointercancel', onPointerUp);
-cv.addEventListener('pointerleave', onPointerUp);
+
+function holdBtn(el, onDown, onUp) {
+  const down = e => { e.preventDefault(); el.classList.add('pressed'); onDown(); };
+  const up = e => { e.preventDefault(); el.classList.remove('pressed'); onUp(); };
+  el.addEventListener('pointerdown', down);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerleave', up);
+}
+holdBtn(document.getElementById('btnLeft'),
+  () => { G.keys.left = true; },
+  () => { G.keys.left = false; });
+holdBtn(document.getElementById('btnRight'),
+  () => { G.keys.right = true; },
+  () => { G.keys.right = false; });
+holdBtn(document.getElementById('btnJump'),
+  () => { G.touchJump = true; },
+  () => { G.touchJump = false; });
 
 function doJump() {
   const p = G.player;
@@ -328,16 +371,15 @@ function update(dt) {
 
   const left = G.keys.left || G.touchDir < 0;
   const right = G.keys.right || G.touchDir > 0;
-  const up = G.keys.up;
 
   if (left) p.vx -= MOVE_ACC * dt;
   if (right) p.vx += MOVE_ACC * dt;
   if (!left && !right) p.vx *= FRICTION;
   p.vx = Math.max(-MOVE_MAX, Math.min(MOVE_MAX, p.vx));
-  if (up) {
-    doJump();
-    G.keys.up = false; // чтобы не срабатывало много раз подряд
-  }
+
+  // Прыжок: клавиатура (по нажатию) или кнопка на экране
+  if (G.keys.up) { doJump(); G.keys.up = false; }
+  if (G.touchJump) { doJump(); G.touchJump = false; }
 
   p.vy += GRAVITY * dt;
   p.x += p.vx * dt;
@@ -439,6 +481,7 @@ function showFinal() {
     `Ты прошёл все 10 уровней!<br>Итоговый счёт: <b>${G.score}</b><br>Кирсанов доволен 🎅`;
   document.getElementById('startBtn').textContent = 'ИГРАТЬ СНОВА';
   overlay.classList.remove('hidden');
+  touchControls.classList.remove('show');
   if (music) music.pause();
 }
 
@@ -528,7 +571,7 @@ function drawFir(x, baseY, halfW, height, color) {
   ctx.fillRect(x - halfW * 0.08, baseY - height * 0.15, halfW * 0.16, height * 0.2);
 }
 
-// ===== РИСОВАНИЕ МОНСТРОВ (еда с руками) =====
+// ===== МОНСТРЫ-ЕДА С РУКАМИ =====
 function drawMonster(m) {
   const sX = curScaleX;
   const mx = m.x * sX, my = worldPxY(m.y), mw = m.w * sX, mh = m.h * H / 1000;
@@ -537,44 +580,28 @@ function drawMonster(m) {
   ctx.save();
   ctx.translate(cx, cy);
 
-  // Тень
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath(); ctx.ellipse(0, mh/2 + 4, mw*0.55, 5, 0, 0, Math.PI*2); ctx.fill();
 
-  // Руки (машут)
   const armWave = Math.sin(G.time * 8 + m.x) * 0.4;
   ctx.save();
   ctx.rotate(-armWave);
-  ctx.fillStyle = '#ffcc80';
-  ctx.strokeStyle = '#c96f32';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(-mw*0.65, -mh*0.15, mw*0.25, mh*0.22, 6);
-  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffcc80'; ctx.strokeStyle = '#c96f32'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(-mw*0.65, -mh*0.15, mw*0.25, mh*0.22, 6); ctx.fill(); ctx.stroke();
   ctx.restore();
   ctx.save();
   ctx.rotate(armWave);
-  ctx.fillStyle = '#ffcc80';
-  ctx.strokeStyle = '#c96f32';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(mw*0.4, -mh*0.15, mw*0.25, mh*0.22, 6);
-  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffcc80'; ctx.strokeStyle = '#c96f32'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(mw*0.4, -mh*0.15, mw*0.25, mh*0.22, 6); ctx.fill(); ctx.stroke();
   ctx.restore();
 
-  // Тело
   if (m.type === 'burger') {
-    // Булочка верх
     ctx.fillStyle = '#f0a830';
-    ctx.beginPath();
-    ctx.arc(0, -mh*0.18, mw*0.55, Math.PI, 0);
-    ctx.fill();
-    // Кунжут
+    ctx.beginPath(); ctx.arc(0, -mh*0.18, mw*0.55, Math.PI, 0); ctx.fill();
     ctx.fillStyle = '#fff8dc';
     for (let k = -2; k <= 2; k++) {
       ctx.beginPath(); ctx.arc(k * mw*0.18, -mh*0.32, mw*0.04, 0, Math.PI*2); ctx.fill();
     }
-    // Салат
     ctx.fillStyle = '#4caf50';
     ctx.beginPath();
     ctx.moveTo(-mw*0.55, -mh*0.18);
@@ -585,44 +612,31 @@ function drawMonster(m) {
     ctx.lineTo(mw*0.4, -mh*0.05);
     ctx.lineTo(mw*0.55, -mh*0.18);
     ctx.closePath(); ctx.fill();
-    // Котлета
     ctx.fillStyle = '#6d3f1e';
     ctx.beginPath(); ctx.roundRect(-mw*0.55, -mh*0.08, mw*1.1, mh*0.18, 6); ctx.fill();
-    // Нижняя булка
     ctx.fillStyle = '#d98c2b';
     ctx.beginPath(); ctx.roundRect(-mw*0.55, mh*0.1, mw*1.1, mh*0.22, 8); ctx.fill();
   } else if (m.type === 'shawarma') {
-    // Шаурма — рулет
     ctx.fillStyle = '#e8c07a';
     ctx.beginPath(); ctx.roundRect(-mw*0.5, -mh*0.35, mw*1.0, mh*0.9, 10); ctx.fill();
-    // Начинка (полосы)
     ctx.fillStyle = '#c0392b';
-    for (let k = -3; k <= 3; k++) {
-      ctx.fillRect(-mw*0.45, k * mh*0.12 - 3, mw*0.9, 5);
-    }
+    for (let k = -3; k <= 3; k++) ctx.fillRect(-mw*0.45, k * mh*0.12 - 3, mw*0.9, 5);
     ctx.fillStyle = '#4caf50';
-    for (let k = -2; k <= 2; k++) {
-      ctx.fillRect(-mw*0.42, k * mh*0.14 + 4, mw*0.84, 4);
-    }
-    // верх-загиб
+    for (let k = -2; k <= 2; k++) ctx.fillRect(-mw*0.42, k * mh*0.14 + 4, mw*0.84, 4);
     ctx.fillStyle = '#d9a75b';
     ctx.beginPath(); ctx.ellipse(0, -mh*0.35, mw*0.5, mh*0.12, 0, 0, Math.PI*2); ctx.fill();
   } else if (m.type === 'cola') {
-    // Банка колы
     ctx.fillStyle = '#c62828';
     ctx.beginPath(); ctx.roundRect(-mw*0.42, -mh*0.5, mw*0.84, mh*1.0, 8); ctx.fill();
-    // серебристый верх/низ
     ctx.fillStyle = '#cfd8dc';
     ctx.beginPath(); ctx.roundRect(-mw*0.42, -mh*0.55, mw*0.84, mh*0.14, 4); ctx.fill();
     ctx.beginPath(); ctx.roundRect(-mw*0.42, mh*0.4, mw*0.84, mh*0.12, 4); ctx.fill();
-    // полоска-этикетка
     ctx.fillStyle = '#fff';
     ctx.font = `bold ${mh*0.35}px Arial`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('COLA', 0, 0);
   }
 
-  // Глаза
   ctx.fillStyle = '#fff';
   ctx.beginPath(); ctx.arc(-mw*0.2, -mh*0.12, mw*0.11, 0, Math.PI*2); ctx.fill();
   ctx.beginPath(); ctx.arc(mw*0.2, -mh*0.12, mw*0.11, 0, Math.PI*2); ctx.fill();
@@ -630,11 +644,9 @@ function drawMonster(m) {
   const es = m.dir * mw * 0.04;
   ctx.beginPath(); ctx.arc(-mw*0.2 + es, -mh*0.12, mw*0.055, 0, Math.PI*2); ctx.fill();
   ctx.beginPath(); ctx.arc(mw*0.2 + es, -mh*0.12, mw*0.055, 0, Math.PI*2); ctx.fill();
-  // Брови злые
   ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(-mw*0.33, -mh*0.26); ctx.lineTo(-mw*0.1, -mh*0.2); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(mw*0.33, -mh*0.26); ctx.lineTo(mw*0.1, -mh*0.2); ctx.stroke();
-  // Рот
   ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(0, mh*0.14, mw*0.14, 0.1, Math.PI - 0.1); ctx.stroke();
 
@@ -751,7 +763,6 @@ function drawPlayer() {
   ctx.restore();
 }
 
-// ===== ПЛАШКИ / СТАРТОВЫЙ БАННЕР / ЗАВЕРШЕНИЕ УРОВНЯ =====
 function drawBanner() {
   if (!G.banner) return;
   const b = G.banner;
@@ -763,7 +774,6 @@ function drawBanner() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = '#000'; ctx.shadowBlur = 14;
-  // подложка
   const text = b.text;
   const tw = ctx.measureText(text).width;
   const px = W/2, py = H * 0.18;
@@ -784,14 +794,12 @@ function drawLevelComplete() {
   ctx.fillRect(0, 0, W, H);
 
   const cx = W/2, cy = H/2;
-
   ctx.fillStyle = '#fff';
   ctx.font = `900 ${Math.min(W*0.07, 34)}px Arial`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.shadowColor = '#000'; ctx.shadowBlur = 14;
   ctx.fillText(info.last ? '🏆 ПОБЕДА!' : 'УРОВЕНЬ ПРОЙДЕН!', cx, cy - H*0.2);
 
-  // Звёзды
   const starSize = Math.min(W*0.09, 46);
   const starY = cy - H*0.05;
   for (let i = 0; i < 3; i++) {
@@ -807,7 +815,7 @@ function drawLevelComplete() {
   ctx.font = `700 ${Math.min(W*0.045, 18)}px Arial`;
   const missed = G.ringsTotal - G.rings;
   const msg = info.stars === 3 ? 'Все кольца собраны! Идеально!' :
-              missed === 1 ? `Пропущено 1 кольцо` :
+              missed === 1 ? 'Пропущено 1 кольцо' :
               missed > 1 ? `Пропущено колец: ${missed}` : '';
   if (msg) ctx.fillText(msg, cx, cy + H*0.15);
 
@@ -869,6 +877,7 @@ document.getElementById('startBtn').addEventListener('click', () => {
   ensureAudio();
   loadLevel(0);
   G.running = true;
+  if (isTouchDevice()) touchControls.classList.add('show');
   try { music.currentTime = 0; music.play().catch(() => {}); } catch(e) {}
 });
 </script>
